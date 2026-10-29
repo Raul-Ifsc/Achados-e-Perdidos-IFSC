@@ -1,0 +1,208 @@
+# Sistema de Achados e Perdidos — IFSC Câmpus Tubarão
+
+Aplicação web completa em **Laravel 11 + PostgreSQL** para o gerenciamento de
+objetos perdidos e encontrados no IFSC Câmpus Tubarão, desenvolvida como
+Trabalho de Conclusão de Curso.
+
+> **Mudança em relação à versão do relatório técnico:** a plataforma
+> deixou de ser construída sobre WordPress e passou a ser um sistema
+> Laravel dedicado, com banco de dados PostgreSQL próprio, autenticação,
+> controllers, migrations e views organizados em MVC — mantendo a mesma
+> modelagem de dados, papéis de usuário e fluxos descritos no relatório
+> (arquitetura em 3 camadas, motor de match, fluxo antifraude de
+> reivindicação, integração com LDAP institucional e Moodle).
+
+## Stack
+
+- PHP 8.2+ / Laravel 11
+- PostgreSQL 14 ou superior (testado na 16)
+- Blade (views), sem build de front-end (CSS puro, portado do protótipo aprovado)
+- Autenticação local (dev) com ponto de integração pronto para LDAP institucional (produção)
+
+## Como rodar localmente
+
+Pré-requisitos: PHP >= 8.4.1 (exigido pelas dependências travadas no
+`composer.lock`), Composer, PostgreSQL e as extensões `pdo_pgsql`, `pgsql`,
+`mbstring`, `openssl`, `fileinfo`, `curl`, `tokenizer`, `xml`, `ctype`, `json`.
+No Windows, `pdo_pgsql` e `pgsql` precisam estar ligadas no `php.ini`
+(tire o `;` de `extension=pdo_pgsql` e `extension=pgsql`).
+
+```bash
+# 1. Instalar as dependências (baixa o framework Laravel e libs via Composer/Packagist)
+composer install
+
+# 2. Configurar o ambiente
+cp .env.example .env
+php artisan key:generate
+
+# 3. Criar o banco de dados PostgreSQL (ajuste usuário/senha no .env se necessário)
+psql -U postgres -c "CREATE DATABASE achados_perdidos ENCODING 'UTF8';"
+# (ou crie pelo pgAdmin: botão direito em Databases > Create > Database)
+
+# 4. Rodar as migrations e popular com dados de demonstração
+php artisan migrate --seed
+
+# 5. Link de storage público (para as fotos dos itens)
+php artisan storage:link
+
+# 6. Subir o servidor de desenvolvimento
+php artisan serve
+```
+
+Acesse **http://localhost:8000**.
+
+### Contas de acesso
+
+Só existe **uma conta fixa** no seeder — um Servidor de exemplo, porque
+esta fase de testes não tem acesso a um e-mail institucional de servidor
+de verdade para se autocadastrar:
+
+| Perfil    | E-mail                | Senha     |
+|-----------|------------------------|-----------|
+| Servidor  | servidor@ifsc.edu.br  | senha123  |
+
+**Alunos criam a própria conta** pela tela "Criar Conta" (link na tela de
+login), usando um e-mail institucional real (`usuario@aluno.ifsc.edu.br`)
+— o domínio é fixo pela própria estrutura do formulário (você só digita a
+parte antes do "@"), então não é possível cadastrar outro domínio por ali.
+
+**Responsáveis** são cadastrados só pelo Servidor, pelo botão
+"Cadastrar Responsável" dentro da tela **Usuários** (não existe cadastro
+público de responsável). Os alunos vinculados são escolhidos num pop-up
+de pesquisa. O vínculo é com um ou mais Alunos já
+existentes (é muitos-para-muitos: um responsável pode responder por
+vários alunos, e um aluno pode ter mais de um responsável — ex.: pai e
+mãe cadastrados separadamente). O responsável não define senha nessa
+tela — ele recebe um e-mail para criar a própria senha (mesmo fluxo de
+"esqueci minha senha"), já que normalmente não tem e-mail institucional.
+
+### Recuperação de senha
+
+A tela de login tem um link "Esqueceu a senha?" — funciona para os três
+perfis (Aluno/Servidor digitam o usuário; Responsável digita o e-mail
+completo) e envia um link de redefinição por e-mail de verdade (usa a
+mesma configuração de e-mail do `.env`).
+
+### Telas de consulta
+
+- **Usuários** (menu, exclusivo do Servidor): lista todos os usuários do
+  sistema, com filtro por perfil. Mostra matrícula/SIAPE/setor conforme o
+  tipo, os vínculos de Responsável↔Aluno, e sinaliza quem ainda não
+  definiu a senha.
+- **Meus Alunos** (menu, exclusivo do Responsável): lista os alunos
+  vinculados à própria conta, com a contagem de itens cadastrados e
+  reivindicações de cada um.
+- **Próximos da Doação** (menu, exclusivo do Servidor): itens com status
+  Encontrado, ordenados pelos que estão em custódia há mais tempo. Mostra
+  quantos dias faltam para completar 30 dias (ou um aviso "Pode doar" se
+  já passou), com um botão de ação rápida para marcar como Doado sem
+  precisar abrir o formulário completo de edição.
+
+### Pop-ups e navegação
+
+- **Pop-ups (janelas modais)** são usados para tudo que é seleção ou
+  consulta pontual, em vez de abrir outra página:
+  - *Cadastrar Responsável* e *Definir dono*: abrem uma janela de
+    **pesquisa de alunos** (por nome, e-mail ou matrícula, com paginação).
+    É a própria lista da tela "Usuários" reaproveitada
+    (`usuarios/_lista.blade.php`, chamada com `?parcial=1`).
+  - Página do item: **Histórico de movimentação**, **Reivindicações**
+    (Servidor) e **"É meu"** (Aluno) abrem em pop-up.
+  - Fecham pelo ×, pelo botão Cancelar/Fechar, clicando fora ou com Esc.
+  - O código está em `public/js/app.js` (sem bibliotecas externas).
+- **Navegação**: toda tela interna tem uma **seta de voltar** e uma
+  **trilha** ("Início / Usuários / Cadastrar Responsável"). Na página de
+  detalhes, a seta volta para a lista de onde a pessoa veio (busca com os
+  filtros ou "Próximos da Doação"). O logo leva ao início do sistema.
+- O histórico de movimentação fica **em cada item** (não existe uma tela
+  de histórico geral).
+
+### Banco de dados: PostgreSQL
+
+- A busca de itens e de usuários **ignora maiúsculas e acentos** ("termica"
+  acha "Térmica"). No PostgreSQL isso usa `ILIKE` + a extensão `unaccent`,
+  criada pela primeira migration (`enable_unaccent_extension`). Se o usuário do
+  banco não tiver permissão para criar extensões, o sistema continua
+  funcionando, só que a busca passa a diferenciar acentos.
+- E-mails são gravados e consultados **em minúsculas**.
+- Os identificadores são UUID; formulários só aceitam UUID válido nesses campos.
+
+## Estrutura do sistema
+
+```
+app/
+  Enums/            TipoUsuario (aluno/servidor/responsavel), StatusItem,
+                    StatusReivindicacao
+  Models/           User (usuarios), Item, ItemEncontrado, FotoItem,
+                    HistoricoItem, Reivindicacao, Notificacao
+  Services/         ItemMatchService (motor de similaridade)
+                    LdapAuthService (ponto de integração com o LDAP do IFSC)
+  Http/Controllers/ ItemController, ReivindicacaoController, ResponsavelController,
+                    PainelResponsavelController, UsuarioController,
+                    FotoController,
+                    Auth/AuthenticatedSessionController, Auth/RegisteredUserController,
+                    Auth/PasswordResetLinkController, Auth/NewPasswordController
+  Http/Middleware/  EnsureUserIsServidor (restringe ao perfil Servidor)
+                    EnsureUserIsResponsavel (restringe ao perfil Responsável)
+  Mail/             E-mails de notificação (reivindicação recebida/decidida, etc.)
+  Notifications/    RedefinirSenhaNotification (e-mail de redefinição de senha, em português)
+database/
+  migrations/       Uma tabela por entidade do DER do relatório técnico
+  seeders/          Cria só a conta de Servidor de exemplo
+resources/views/    Blade — layout institucional replicado do protótipo aprovado
+routes/web.php      Todas as rotas da aplicação
+public/css/app.css  CSS portado do protótipo visual (tema verde/vermelho do IFSC)
+```
+
+## Modelagem de dados
+
+Segue fielmente o Diagrama Entidade-Relacionamento do relatório técnico:
+`usuarios` (aluno/servidor, com `matricula` ou `siape`/`setor`), `itens`
+(status: perdido, encontrado, devolvido, doado), `item_encontrados`
+(custódia física — 1:1 com item quando encontrado), `foto_itens`,
+`historico_itens` (log de auditoria), `reivindicacoes` ("É meu",
+fluxo antifraude) e `notificacoes`. Todas as chaves primárias usam
+UUID, como especificado no relatório.
+
+## Regras de negócio implementadas
+
+- **Aluno**: busca/filtra itens, vê detalhes, cadastra item **perdido**
+  (status fixado automaticamente), registra reivindicação "É meu" com
+  justificativa comprobatória.
+- **Servidor**: tudo o que o aluno faz, além de cadastrar itens
+  **encontrados** (com local de guarda e responsável), editar qualquer
+  registro, alterar status (devolvido/doado), aprovar ou recusar
+  reivindicações e definir o dono manualmente pelo e-mail institucional.
+- **Motor de match**: ao digitar o nome do item no cadastro, uma
+  chamada assíncrona (`GET /itens/match`) alerta sobre itens semelhantes
+  já cadastrados, evitando duplicidade.
+- **Histórico/auditoria**: toda mudança de status gera um registro em
+  `historico_itens`, exibido no pop-up "Histórico de movimentação" da página de detalhes.
+- **Notificações por e-mail**: enviadas ao servidor responsável quando
+  uma reivindicação é criada, e ao aluno quando ela é aprovada/recusada
+  (ver `app/Mail` e `resources/views/emails`). Em desenvolvimento, use
+  `MAIL_MAILER=log` para ler os e-mails em `storage/logs/laravel.log`.
+
+## Integração institucional (produção)
+
+O sistema foi projetado, como no relatório técnico, para ser implantado
+na infraestrutura do IFSC com:
+
+- **Autenticação via LDAP institucional** — ver `App\Services\LdapAuthService`
+  e `config/ldap.php`. Hoje (`LDAP_ENABLED=false`), o login usa e-mail/senha
+  local (tabela `usuarios`) para desenvolvimento e testes/homologação.
+  Para produção, habilite `LDAP_ENABLED=true`, configure o host/base DN em
+  `config/ldap.php` e implemente o bind real (instruções e exemplo de
+  código já documentados no próprio serviço).
+- **SSO via Moodle IFSC** — parâmetros já reservados em `config/ldap.php`
+  (`moodle_sso`), a serem implementados junto da integração LDAP.
+- **Servidor de e-mail institucional** — basta apontar `MAIL_HOST`,
+  `MAIL_USERNAME` e `MAIL_PASSWORD` no `.env` de produção.
+
+## Comandos úteis
+
+```bash
+php artisan migrate:fresh --seed   # recria o banco do zero com dados de exemplo
+php artisan route:list             # lista todas as rotas
+php artisan tinker                 # console interativo para testar models
+```

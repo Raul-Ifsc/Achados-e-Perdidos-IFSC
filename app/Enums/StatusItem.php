@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Enums;
+
+enum StatusItem: string
+{
+    case PERDIDO = 'perdido';
+    case ENCONTRADO = 'encontrado';
+    case DEVOLVIDO = 'devolvido';
+    case DOADO = 'doado';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::PERDIDO => 'Perdido',
+            self::ENCONTRADO => 'Encontrado',
+            self::DEVOLVIDO => 'Devolvido',
+            self::DOADO => 'Doado',
+        };
+    }
+
+    public function badgeClass(): string
+    {
+        return match ($this) {
+            self::PERDIDO => 'badge-lost',
+            self::ENCONTRADO => 'badge-found',
+            self::DEVOLVIDO => 'badge-returned',
+            self::DOADO => 'badge-donated',
+        };
+    }
+}
