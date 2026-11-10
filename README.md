@@ -127,6 +127,38 @@ mesma configuração de e-mail do `.env`).
 - E-mails são gravados e consultados **em minúsculas**.
 - Os identificadores são UUID; formulários só aceitam UUID válido nesses campos.
 
+### Usando o Supabase (PostgreSQL na nuvem)
+
+O Supabase hospeda um PostgreSQL comum, então o projeto funciona nele sem
+mudar de driver. **Só o banco vai para a nuvem** — o sistema (PHP) continua
+rodando onde você o executar, e as **fotos dos itens continuam no disco**
+(`storage/app/public`), não no Supabase.
+
+1. Crie uma conta em supabase.com e um **New project**. Escolha a região mais
+   próxima (ex.: São Paulo) e defina a **senha do banco** (evite caracteres
+   especiais, para não precisar escapar nada).
+2. No painel, clique em **Connect** e use o **Session pooler**: ele aceita
+   IPv4 (a conexão "direta" do Supabase costuma ser só IPv6, e muitas redes
+   domésticas e de laboratório não têm IPv6). Copie host, porta, usuário
+   (`postgres.<ref-do-projeto>`) e nome do banco (`postgres`).
+3. No `.env`, preencha `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE=postgres`,
+   `DB_USERNAME`, `DB_PASSWORD` e `DB_SSLMODE=require` (modelo no `.env.example`).
+4. Rode `php artisan config:clear` e `php artisan migrate:fresh --seed`.
+   **Atenção:** `migrate:fresh` apaga todas as tabelas do banco apontado.
+
+**Segurança.** O Supabase cria uma API REST automática para as tabelas do
+schema `public`, acessível com uma chave "anon" que não é secreta. Por isso a
+migration `enable_rls_on_supabase` liga o RLS (Row Level Security) em todas as
+tabelas, sem policies, o que bloqueia essa API; o Laravel não é afetado porque
+conecta como dono das tabelas. Como reforço, dá para desligar a Data API em
+*Project Settings* (o nome do menu pode variar), já que o sistema só usa a
+conexão direta com o Postgres. Se você criar tabelas novas depois, ligue o RLS
+nelas também (`ALTER TABLE nome ENABLE ROW LEVEL SECURITY;`).
+
+**Prefira a porta 5432 (Session pooler).** A porta 6543 (Transaction pooler)
+é pensada para funções serverless e conexões muito curtas; para o Laravel e
+para as migrations, o Session pooler é a escolha segura.
+
 ## Estrutura do sistema
 
 ```

@@ -16,10 +16,16 @@ return new class extends Migration
         }
 
         // Permite buscar "termica" e achar "Térmica" (ver App\Support\Busca).
-        // Se não der (ex.: usuário sem permissão), a busca continua funcionando,
+        // No Supabase as extensões ficam no schema "extensions" (recomendado por
+        // eles); num PostgreSQL comum o schema não existe e vale o padrão ("public").
+        // Se não der para criar (ex.: sem permissão), a busca continua funcionando,
         // só passa a diferenciar acentos.
         try {
-            DB::statement('CREATE EXTENSION IF NOT EXISTS unaccent');
+            $temSchemaExtensions = DB::table('pg_namespace')->where('nspname', 'extensions')->exists();
+
+            DB::statement($temSchemaExtensions
+                ? 'CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA extensions'
+                : 'CREATE EXTENSION IF NOT EXISTS unaccent');
         } catch (\Throwable $e) {
             logger()->warning('Extensão unaccent não pôde ser criada: '.$e->getMessage());
         }

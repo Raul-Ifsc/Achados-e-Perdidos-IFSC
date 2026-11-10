@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class Busca
 {
-    private static ?bool $temUnaccent = null;
+    private static bool $schemaResolvido = false;
+    private static ?string $schemaUnaccent = null;
 
     /**
      * Adiciona "coluna LIKE padrão" à consulta (use $boolean = 'or' para OU).
@@ -33,8 +34,12 @@ final class Busca
             return;
         }
 
-        if (self::temUnaccent()) {
-            $query->whereRaw("unaccent({$coluna}) ILIKE unaccent(?)", [$padrao], $boolean);
+        $schema = self::schemaDoUnaccent();
+
+        if ($schema !== null) {
+            // O schema é qualificado de propósito: em hospedagens como o Supabase a
+            // extensão fica no schema "extensions", fora do search_path ("public").
+            $query->whereRaw("\"{$schema}\".unaccent({$coluna}) ILIKE \"{$schema}\".unaccent(?)", [$padrao], $boolean);
         } else {
             $query->where($coluna, 'ilike', $padrao, $boolean);
         }
@@ -50,8 +55,23 @@ final class Busca
         return addcslashes($texto, '\\%_');
     }
 
-    private static function temUnaccent(): bool
+    /**
+     * Descobre em qual schema a extensão unaccent está instalada ("public" num
+     * PostgreSQL local, "extensions" no Supabase). Null = não instalada.
+     */
+    private static function schemaDoUnaccent(): ?string
     {
-        return self::$temUnaccent ??= DB::table('pg_extension')->where('extname', 'unaccent')->exists();
+        if (! self::$schemaResolvido) {
+            $schema = DB::table('pg_extension as e')
+                ->join('pg_namespace as n', 'n.oid', '=', 'e.extnamespace')
+                ->where('e.extname', 'unaccent')
+                ->value('n.nspname');
+
+            // Vai entre aspas na SQL, então só aceita nomes de schema "normais".
+            self::$schemaUnaccent = ($schema && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $schema)) ? $schema : null;
+            self::$schemaResolvido = true;
+        }
+
+        return self::$schemaUnaccent;
     }
 }
