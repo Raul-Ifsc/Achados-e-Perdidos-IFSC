@@ -7,21 +7,22 @@
 @section('conteudo')
 @php
   $ehServidor = auth()->user()->isServidor();
-  $jaReivindicou = $item->reivindicacoes->firstWhere('aluno_id', auth()->id());
+  $minhaPendente = $item->reivindicacoes->first(fn ($r) => $r->aluno_id === auth()->id() && $r->status->value === 'pendente');
   $pendentes = $item->reivindicacoes->filter(fn ($r) => $r->status->value === 'pendente')->count();
-  $podeReivindicar = ! $ehServidor && $item->status->value === 'encontrado' && ! $jaReivindicou;
+  $encontrado = $item->status->value === 'encontrado';
+  $podeReivindicar = ! $ehServidor && $encontrado && ! $item->dono_id && ! $minhaPendente;
 @endphp
 
 <div class="panel">
   <div class="panel__head">
     <span class="panel__title">{{ $item->nome }}</span>
-    @if ($ehServidor)
+    @if ($ehServidor && ! $item->status->finalizado())
       <a href="{{ route('itens.edit', $item) }}" class="btn btn-sm">Editar</a>
     @endif
   </div>
   <div class="panel__body">
 
-    {{-- Ações: cada uma abre um pop-up (histórico, reivindicações, escolha do dono, "É meu") --}}
+    {{-- Ações: cada uma abre um pop-up (histórico, reivindicações, devolução, doação, "É meu") --}}
     <div class="action-bar">
       <button type="button" class="btn" data-modal-open="#modal-historico">
         Histórico de movimentação <span class="btn-count">{{ $item->historico->count() }}</span>
@@ -31,15 +32,18 @@
         <button type="button" class="btn" data-modal-open="#modal-reivindicacoes">
           Reivindicações <span class="btn-count {{ $pendentes > 0 ? 'alert' : '' }}">{{ $item->reivindicacoes->count() }}</span>
         </button>
-        <button type="button" class="btn"
-                data-picker
-                data-picker-url="{{ route('usuarios.index', ['modo' => 'selecao', 'tipo' => 'aluno']) }}"
-                data-picker-multiple="false"
-                data-picker-form="#form-definir-dono"
-                data-picker-title="Definir dono do item"
-                data-picker-confirm-label="Definir como dono">
-          Definir dono
-        </button>
+        @if ($encontrado)
+          <button type="button" class="btn"
+                  data-picker
+                  data-picker-url="{{ route('usuarios.index', ['modo' => 'selecao', 'tipo' => 'aluno']) }}"
+                  data-picker-multiple="false"
+                  data-picker-form="#form-devolver"
+                  data-picker-title="Quem retirou o item?"
+                  data-picker-confirm-label="Marcar como devolvido">
+            Marcar como devolvido
+          </button>
+          <button type="button" class="btn" data-modal-open="#modal-doar">Marcar como doado</button>
+        @endif
       @endif
 
       @if ($podeReivindicar)
@@ -47,9 +51,9 @@
       @endif
     </div>
 
-    @if (! $ehServidor && $jaReivindicou)
+    @if (! $ehServidor && $minhaPendente)
       <div class="info-note" style="margin-bottom:14px">
-        <span>Você já registrou interesse neste item em {{ $jaReivindicou->created_at->format('d/m/Y H:i') }}. Status: <strong>{{ $jaReivindicou->status->label() }}</strong>.</span>
+        <span>Você registrou interesse neste item em {{ $minhaPendente->created_at->format('d/m/Y H:i') }}. Aguardando resposta da secretaria.</span>
       </div>
     @endif
 
@@ -125,8 +129,8 @@
 </div>
 
 {{-- Enviado pelo seletor de alunos (o pop-up preenche aluno_id e envia) --}}
-@if ($ehServidor)
-  <form id="form-definir-dono" method="POST" action="{{ route('itens.definir-dono', $item) }}" hidden>
+@if ($ehServidor && $encontrado)
+  <form id="form-devolver" method="POST" action="{{ route('itens.devolver', $item) }}" hidden>
     @csrf
     <input type="hidden" name="aluno_id" value="">
   </form>
@@ -181,7 +185,7 @@
               <div class="tl-dot">✦</div>
               <div class="tl-content">
                 <div class="tl-date">{{ $evento->created_at->format('d/m/Y H:i') }}</div>
-                <div class="tl-desc">{{ $evento->descricao }}</div>
+                <div class="tl-desc">{{ $evento->descricaoPara(auth()->user()) }}</div>
               </div>
             </div>
           @endforeach
@@ -193,6 +197,30 @@
     </div>
   </div>
 </div>
+
+@if ($ehServidor && $encontrado)
+{{-- ============ Confirmação de doação ============ --}}
+<div class="modal-overlay" id="modal-doar" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="doar-titulo">
+    <form method="POST" action="{{ route('itens.marcar-doado', $item) }}" style="display:flex;flex-direction:column;min-height:0">
+      @csrf
+      <div class="modal__head">
+        <span class="modal__title" id="doar-titulo">Marcar como doado</span>
+        <button type="button" class="modal__close" data-modal-close aria-label="Fechar">×</button>
+      </div>
+      <div class="modal__body">
+        <div class="info-note amber">
+          <span>Doado é um status final: depois de confirmar, o item não poderá mais ser alterado e as reivindicações pendentes serão encerradas.</span>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar doação</button>
+      </div>
+    </form>
+  </div>
+</div>
+@endif
 
 @if ($ehServidor)
 {{-- ============ Reivindicações (só o Servidor) ============ --}}
@@ -245,7 +273,7 @@
     <form method="POST" action="{{ route('reivindicacoes.store', $item) }}" style="display:flex;flex-direction:column;min-height:0">
       @csrf
       <div class="modal__head">
-        <span class="modal__title" id="eumeu-titulo">Registrar interesse — "É meu"</span>
+        <span class="modal__title" id="eumeu-titulo">Registrar interesse - "É meu"</span>
         <button type="button" class="modal__close" data-modal-close aria-label="Fechar">×</button>
       </div>
       <div class="modal__body">

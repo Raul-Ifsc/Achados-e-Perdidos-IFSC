@@ -4,21 +4,17 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Storage;
 
-/**
- * Serve as fotos dos itens diretamente pelo Laravel, lendo do disco
- * "public" (storage/app/public). Evita depender do link simbólico
- * criado por "php artisan storage:link" — no Windows, criar esse link
- * exige privilégios de administrador, e sem ele as imagens dão 404.
- * Assim, as fotos funcionam em qualquer sistema, sem configuração extra.
- */
+/** Serve as fotos dos itens pelo Laravel, lendo do disco configurado em FOTOS_DISK. */
 class FotoController extends Controller
 {
     public function show(string $caminho)
     {
-        if (! Storage::disk('public')->exists($caminho)) {
+        $disco = Storage::disk(config('filesystems.fotos_disk'));
+
+        if (! str_starts_with($caminho, 'itens/') || ! $disco->exists($caminho)) {
             abort(404);
         }
 
-        return Storage::disk('public')->response($caminho);
+        return $disco->response($caminho, null, ['Cache-Control' => 'private, max-age=86400']);
     }
 }

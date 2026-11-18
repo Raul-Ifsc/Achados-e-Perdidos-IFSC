@@ -31,7 +31,7 @@
       </div>
     @empty
       <div class="empty-state">
-        <div class="empty-state__icon">🧑‍🎓</div>
+        <div class="empty-state__icon"></div>
         <div class="empty-state__text">Nenhum aluno vinculado à sua conta ainda.</div>
       </div>
     @endforelse

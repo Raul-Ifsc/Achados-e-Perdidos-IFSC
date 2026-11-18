@@ -9,6 +9,12 @@ enum StatusItem: string
     case DEVOLVIDO = 'devolvido';
     case DOADO = 'doado';
 
+    /** Devolvido e Doado encerram o fluxo: o item não pode mais ser alterado. */
+    public function finalizado(): bool
+    {
+        return $this === self::DEVOLVIDO || $this === self::DOADO;
+    }
+
     public function label(): string
     {
         return match ($this) {

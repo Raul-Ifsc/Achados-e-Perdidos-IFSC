@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>@yield('titulo', 'Achados e Perdidos') — IFSC Câmpus Tubarão</title>
+<title>@yield('titulo', 'Achados e Perdidos') - IFSC Câmpus Tubarão</title>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet"/>
 <link href="{{ asset('css/app.css') }}" rel="stylesheet"/>
 </head>
@@ -19,7 +19,7 @@
       </div>
       <div class="logo__text">
         <strong>Instituto Federal</strong>
-        <small>SC — Câmpus Tubarão</small>
+        <small>SC - Câmpus Tubarão</small>
       </div>
     </a>
 
@@ -52,6 +52,14 @@
     </nav>
 
     <div class="header__right">
+      @php
+        $naoLidas = auth()->user()->unreadNotifications()->count();
+        $avisos = auth()->user()->notifications()->latest()->limit(15)->get();
+      @endphp
+      <button type="button" class="btn btn-sm" data-modal-open="#modal-notificacoes" aria-label="Notificações">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        @if ($naoLidas > 0)<span class="btn-count alert">{{ $naoLidas }}</span>@endif
+      </button>
       <span class="role-toggle" title="Perfil autenticado via credenciais institucionais">
         <span class="role-btn active">{{ auth()->user()->tipo->label() }}</span>
       </span>
@@ -115,6 +123,35 @@
 @yield('modais')
 
 @auth
+<div class="modal-overlay" id="modal-notificacoes" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="notificacoes-titulo">
+    <div class="modal__head">
+      <span class="modal__title" id="notificacoes-titulo">Notificações</span>
+      <button type="button" class="modal__close" data-modal-close aria-label="Fechar">×</button>
+    </div>
+    <div class="modal__body">
+      @forelse ($avisos as $aviso)
+        <a href="{{ route('notificacoes.abrir', $aviso->id) }}" class="aviso {{ $aviso->read_at ? '' : 'aviso--nova' }}">
+          <span class="aviso__titulo">{{ $aviso->data['titulo'] }}</span>
+          <span class="aviso__texto">{{ $aviso->data['mensagem'] }}</span>
+          <span class="aviso__data">{{ $aviso->created_at->format('d/m/Y H:i') }}</span>
+        </a>
+      @empty
+        <div class="empty-state"><div class="empty-state__text">Nenhuma notificação.</div></div>
+      @endforelse
+    </div>
+    <div class="modal__footer">
+      @if ($naoLidas > 0)
+        <form method="POST" action="{{ route('notificacoes.ler-todas') }}" style="margin-right:auto">
+          @csrf
+          <button type="submit" class="btn btn-sm">Marcar todas como lidas</button>
+        </form>
+      @endif
+      <button type="button" class="btn" data-modal-close>Fechar</button>
+    </div>
+  </div>
+</div>
+
 @if (auth()->user()->isServidor())
 {{-- Pop-up de pesquisa de alunos, reaproveitado por "Cadastrar Responsável" e "Definir dono".
      O conteúdo da lista vem da própria tela Usuários (ver UsuarioController). --}}

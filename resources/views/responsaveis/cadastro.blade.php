@@ -19,7 +19,7 @@
         <div class="info-note" style="margin-bottom:14px">
           <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
           <span>
-            O responsável não define senha aqui — ao cadastrar, enviamos um
+            O responsável não define senha aqui - ao cadastrar, enviamos um
             e-mail para ele(a) criar a própria senha. O e-mail dele não
             precisa ser institucional (normalmente é alguém de fora do IFSC).
           </span>
@@ -50,7 +50,7 @@
                       data-picker-name="aluno_ids[]"
                       data-picker-title="Selecionar alunos vinculados"
                       data-picker-confirm-label="Confirmar seleção">
-                🔍 Pesquisar e selecionar alunos
+                Pesquisar e selecionar alunos
               </button>
             </div>
 

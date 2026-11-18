@@ -33,7 +33,7 @@
           </select>
 
           <div class="filter-label">Data (a partir de)</div>
-          <input class="filter-input" type="date" name="data" value="{{ $filtros['data'] ?? '' }}" onchange="this.form.submit()">
+          <input class="filter-input" type="date" name="data" min="2000-01-01" max="{{ now()->format('Y-m-d') }}" value="{{ $filtros['data'] ?? '' }}" onchange="this.form.submit()">
 
           <a href="{{ route('itens.index') }}" class="filter-apply-btn" style="display:block;text-align:center;text-decoration:none">Limpar Filtros</a>
         </form>
@@ -82,7 +82,7 @@
           </div>
         @empty
           <div class="empty-state">
-            <div class="empty-state__icon">🔍</div>
+            <div class="empty-state__icon"></div>
             <div class="empty-state__text">Nenhum item encontrado com esses filtros.</div>
           </div>
         @endforelse

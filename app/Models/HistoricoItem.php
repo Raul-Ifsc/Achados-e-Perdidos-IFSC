@@ -30,6 +30,20 @@ class HistoricoItem extends Model
         ];
     }
 
+    /** Descrição sem nomes de terceiros para quem não é servidor (LGPD). */
+    public function descricaoPara(User $usuario): string
+    {
+        if ($usuario->isServidor()) {
+            return $this->descricao;
+        }
+
+        return match ($this->tipo_evento) {
+            'reivindicacao_aprovada' => 'Reivindicação aprovada',
+            'dono_definido', 'devolucao' => 'Item devolvido ao proprietário',
+            default => $this->descricao,
+        };
+    }
+
     public function item()
     {
         return $this->belongsTo(Item::class);

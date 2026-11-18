@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Cadastro de contas de Responsável, vinculadas a um ou mais Alunos.
- * Exclusivo do perfil Servidor (ver rota) — o próprio responsável não
+ * Exclusivo do perfil Servidor (ver rota) - o próprio responsável não
  * se autocadastra. Diferente de Aluno/Servidor, o e-mail do Responsável
  * não precisa ser institucional (normalmente é alguém de fora do IFSC).
  * O servidor não define a senha: ao cadastrar, o sistema envia um link
@@ -72,5 +72,31 @@ class ResponsavelController extends Controller
             'sucesso',
             "Responsável \"{$responsavel->nome}\" cadastrado e vinculado a: {$nomesAlunos}. Um e-mail foi enviado para ele(a) definir a senha."
         );
+    }
+
+    /** Liga um responsável já cadastrado a mais alunos (os vínculos atuais são mantidos). */
+    public function vincular(Request $request, User $responsavel)
+    {
+        abort_unless($responsavel->isResponsavel(), 404);
+
+        $dados = $request->validate([
+            'aluno_ids' => ['required', 'array', 'min:1'],
+            'aluno_ids.*' => ['uuid'],
+        ], [
+            'aluno_ids.required' => 'Selecione pelo menos um aluno.',
+        ]);
+
+        $ids = User::whereIn('id', $dados['aluno_ids'])->where('tipo', TipoUsuario::ALUNO)->pluck('id');
+
+        if ($ids->isEmpty()) {
+            throw ValidationException::withMessages(['aluno_ids' => 'Selecione pelo menos um aluno válido.']);
+        }
+
+        $resultado = $responsavel->alunosVinculados()->syncWithoutDetaching($ids);
+        $novos = count($resultado['attached']);
+
+        return back()->with('sucesso', $novos > 0
+            ? "{$novos} aluno(s) vinculado(s) a {$responsavel->nome}."
+            : 'Os alunos selecionados já estavam vinculados a este responsável.');
     }
 }

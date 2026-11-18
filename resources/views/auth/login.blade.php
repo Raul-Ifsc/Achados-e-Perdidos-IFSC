@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Entrar — Achados e Perdidos IFSC Tubarão</title>
+<title>Entrar - Achados e Perdidos IFSC Tubarão</title>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="{{ asset('css/app.css') }}" rel="stylesheet"/>
 <style>
@@ -25,7 +25,7 @@
   <div class="login-wrap">
     <div class="login-panel">
       <div class="login-title">
-        <strong>Instituto Federal SC — Câmpus Tubarão</strong>
+        <strong>Instituto Federal SC - Câmpus Tubarão</strong>
         <small>Sistema de Achados e Perdidos</small>
       </div>
       <div class="panel">
@@ -59,10 +59,10 @@
             <div class="form-group" id="campo-usuario">
               <label for="usuario">Usuário institucional <span class="required">*</span></label>
               <div class="usuario-group">
-                <input type="text" id="usuario" name="usuario" value="{{ old('usuario') }}" placeholder="seu.nome" autofocus autocapitalize="off" autocorrect="off">
+                <input type="text" id="usuario" name="usuario" autocomplete="username" value="{{ old('usuario') }}" placeholder="seu.nome" autofocus autocapitalize="off" autocorrect="off">
                 <span class="usuario-dominio" id="usuario-dominio">@aluno.ifsc.edu.br</span>
               </div>
-              <div class="field-hint">O mesmo usuário do Moodle/SIGAA — sem o "@domínio".</div>
+              <div class="field-hint">O mesmo usuário do Moodle/SIGAA - sem o "@domínio".</div>
             </div>
 
             <div class="form-group d-none" id="campo-email" style="display:none">
@@ -72,7 +72,7 @@
 
             <div class="form-group">
               <label for="password">Senha <span class="required">*</span></label>
-              <input type="password" id="password" name="password" required>
+              <input type="password" id="password" name="password" required autocomplete="current-password">
               <div class="field-hint">A mesma senha utilizada no Moodle / LDAP institucional do IFSC.</div>
             </div>
             <div class="form-actions" style="justify-content:stretch">
@@ -127,5 +127,6 @@
     });
   })();
   </script>
+  <script src="{{ asset('js/senha.js') }}"></script>
 </body>
 </html>

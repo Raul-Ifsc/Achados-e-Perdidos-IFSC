@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
  *
  * O Supabase expõe, por padrão, todas as tabelas do schema "public" numa API
  * REST automática, acessível com uma chave "anon" que não é secreta. Tabelas
- * criadas por migration NÃO vêm com RLS (Row Level Security) ligado — então,
+ * criadas por migration NÃO vêm com RLS (Row Level Security) ligado - então,
  * sem esta proteção, qualquer pessoa com a URL e a chave anon do projeto
  * poderia ler e alterar tabelas como "usuarios" (inclusive os hashes de senha).
  *

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Criar Conta — Achados e Perdidos IFSC Tubarão</title>
+<title>Criar Conta - Achados e Perdidos IFSC Tubarão</title>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="{{ asset('css/app.css') }}" rel="stylesheet"/>
 <style>
@@ -32,7 +32,7 @@
         </a>
       </div>
       <div class="login-title">
-        <strong>Instituto Federal SC — Câmpus Tubarão</strong>
+        <strong>Instituto Federal SC - Câmpus Tubarão</strong>
         <small>Sistema de Achados e Perdidos</small>
       </div>
       <div class="panel">
@@ -71,13 +71,15 @@
                 <input type="text" id="usuario" name="usuario" value="{{ old('usuario') }}" placeholder="seu.nome" required autocapitalize="off" autocorrect="off">
                 <span class="usuario-dominio" id="usuario-dominio">@aluno.ifsc.edu.br</span>
               </div>
-              <div class="field-hint">Será a sua identificação para entrar no sistema. O domínio institucional é fixo — não é possível cadastrar outro e-mail.</div>
+              <div class="field-hint">Será a sua identificação para entrar no sistema. O domínio institucional é fixo - não é possível cadastrar outro e-mail.</div>
             </div>
 
             <div class="campo-perfil ativo" id="campo-aluno">
               <div class="form-group">
                 <label for="matricula">Matrícula <span class="required">*</span></label>
-                <input type="text" id="matricula" name="matricula" value="{{ old('matricula') }}" placeholder="Ex.: 2023110099">
+                <input type="text" id="matricula" name="matricula" value="{{ old('matricula') }}" placeholder="Ex.: 202410003814"
+                       inputmode="numeric" maxlength="12" pattern="[0-9]{12}" title="12 dígitos" autocomplete="off">
+                <div class="field-hint">12 dígitos, somente números.</div>
               </div>
             </div>
 
@@ -96,12 +98,12 @@
 
             <div class="form-group">
               <label for="password">Senha <span class="required">*</span></label>
-              <input type="password" id="password" name="password" required minlength="6">
+              <input type="password" id="password" name="password" required minlength="6" autocomplete="new-password">
               <div class="field-hint">Mínimo de 6 caracteres.</div>
             </div>
             <div class="form-group">
               <label for="password_confirmation">Confirmar senha <span class="required">*</span></label>
-              <input type="password" id="password_confirmation" name="password_confirmation" required minlength="6">
+              <input type="password" id="password_confirmation" name="password_confirmation" required minlength="6" autocomplete="new-password">
             </div>
 
             <div class="form-actions" style="justify-content:stretch">
@@ -118,8 +120,14 @@
     </div>
   </div>
 
+  <script src="{{ asset('js/senha.js') }}"></script>
   <script>
   (function(){
+    var matricula = document.getElementById('matricula');
+    matricula.addEventListener('input', function(){
+      matricula.value = matricula.value.replace(/\D/g, '').slice(0, 12);
+    });
+
     var tabs = document.querySelectorAll('.perfil-tab');
     var perfilInput = document.getElementById('perfil-input');
     var dominioLabel = document.getElementById('usuario-dominio');

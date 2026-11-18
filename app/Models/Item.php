@@ -6,6 +6,7 @@ use App\Enums\StatusItem;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 use App\Support\Busca;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -27,6 +28,15 @@ class Item extends Model
         'usuario_id',
         'dono_id',
     ];
+
+    protected static function booted(): void
+    {
+        // Ao excluir o item, apaga também os arquivos das fotos (as linhas somem por cascata no banco).
+        static::deleting(function (Item $item) {
+            $caminhos = $item->fotos()->pluck('caminho')->all();
+            Storage::disk(config('filesystems.fotos_disk'))->delete($caminhos);
+        });
+    }
 
     protected function casts(): array
     {

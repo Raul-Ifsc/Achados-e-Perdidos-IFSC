@@ -8,16 +8,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Cadastro de conta local — exclusivo para Aluno e Servidor (Responsável
- * é cadastrado só pelo Servidor, em tela própria — ver ResponsavelController).
+ * Cadastro de conta local - exclusivo para Aluno e Servidor (Responsável
+ * é cadastrado só pelo Servidor, em tela própria - ver ResponsavelController).
  *
  * O e-mail institucional é garantido pela própria estrutura do formulário:
  * a pessoa só digita o usuário (antes do "@"), e o domínio
  * (@aluno.ifsc.edu.br ou @ifsc.edu.br) é fixado conforme o perfil
- * escolhido — não é possível cadastrar outro domínio por aqui.
+ * escolhido - não é possível cadastrar outro domínio por aqui.
  */
 class RegisteredUserController extends Controller
 {
@@ -28,17 +29,22 @@ class RegisteredUserController extends Controller
 
     public function store(Request $request)
     {
+        // A matrícula é gravada só com os dígitos.
+        $request->merge(['matricula' => preg_replace('/\D/', '', (string) $request->input('matricula'))]);
+
         $dados = $request->validate([
-            'nome' => ['required', 'string', 'max:150'],
+            'nome' => ['required', 'string', 'min:3', 'max:150'],
             'perfil' => ['required', 'in:aluno,servidor'],
             'usuario' => ['required', 'string', 'max:100', 'regex:/^[a-zA-Z0-9._-]+$/'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
-            'matricula' => ['required_if:perfil,aluno', 'nullable', 'string', 'max:30'],
+            'matricula' => ['required_if:perfil,aluno', 'nullable', 'digits:12', Rule::unique('usuarios', 'matricula')],
             'siape' => ['required_if:perfil,servidor', 'nullable', 'string', 'max:20'],
             'setor' => ['required_if:perfil,servidor', 'nullable', 'string', 'max:100'],
         ], [
             'usuario.regex' => 'Use apenas letras, números, ponto, hífen ou underline (sem "@" ou domínio).',
             'matricula.required_if' => 'Informe sua matrícula.',
+            'matricula.digits' => 'A matrícula deve ter 12 dígitos (ex.: 202410003814).',
+            'matricula.unique' => 'Já existe uma conta com essa matrícula.',
             'siape.required_if' => 'Informe seu SIAPE.',
             'setor.required_if' => 'Informe seu setor.',
             'password.confirmed' => 'A confirmação de senha não confere.',

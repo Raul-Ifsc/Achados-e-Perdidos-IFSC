@@ -30,7 +30,7 @@ class PasswordResetLinkController extends Controller
         }
 
         // Por segurança, a mensagem de sucesso é a mesma exista ou não a
-        // conta — assim não é possível "descobrir" quais e-mails estão
+        // conta - assim não é possível "descobrir" quais e-mails estão
         // cadastrados só tentando recuperar a senha deles.
         Password::sendResetLink(['email' => $email]);
 

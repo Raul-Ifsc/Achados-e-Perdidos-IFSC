@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Esqueci minha senha — Achados e Perdidos IFSC Tubarão</title>
+<title>Esqueci minha senha - Achados e Perdidos IFSC Tubarão</title>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="{{ asset('css/app.css') }}" rel="stylesheet"/>
 <style>
@@ -30,7 +30,7 @@
         </a>
       </div>
       <div class="login-title">
-        <strong>Instituto Federal SC — Câmpus Tubarão</strong>
+        <strong>Instituto Federal SC - Câmpus Tubarão</strong>
         <small>Sistema de Achados e Perdidos</small>
       </div>
       <div class="panel">

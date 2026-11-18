@@ -55,7 +55,7 @@
       </div>
     @empty
       <div class="empty-state">
-        <div class="empty-state__icon">📦</div>
+        <div class="empty-state__icon"></div>
         <div class="empty-state__text">Nenhum item com status Encontrado no momento.</div>
       </div>
     @endforelse

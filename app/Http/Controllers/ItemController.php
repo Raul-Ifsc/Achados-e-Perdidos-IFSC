@@ -6,9 +6,14 @@ use App\Enums\StatusItem;
 use App\Http\Requests\StoreItemRequest;
 use App\Http\Requests\UpdateItemRequest;
 use App\Models\Item;
+use App\Enums\TipoUsuario;
 use App\Models\ItemEncontrado;
+use App\Models\User;
 use App\Services\ItemMatchService;
+use App\Services\ReivindicacaoService;
+use App\Support\Avisos;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ItemController extends Controller
@@ -29,6 +34,11 @@ class ItemController extends Controller
      */
     public function index(Request $request)
     {
+        $request->validate([
+            'status' => ['nullable', 'in:perdido,encontrado,devolvido,doado'],
+            'data' => ['nullable', 'date'],
+        ]);
+
         $filtros = $request->only(['descricao', 'status', 'local', 'data']);
 
         $itens = Item::query()
@@ -65,6 +75,7 @@ class ItemController extends Controller
             'item' => null,
             'locais' => self::LOCAIS,
             'locaisGuarda' => self::LOCAIS_GUARDA,
+            'statusOpcoes' => [StatusItem::ENCONTRADO],
         ]);
     }
 
@@ -87,7 +98,7 @@ class ItemController extends Controller
         $totalFotos = 0;
         if ($request->hasFile('fotos')) {
             foreach ($request->file('fotos') as $foto) {
-                $caminho = $foto->store('itens', 'public');
+                $caminho = $foto->store('itens', config('filesystems.fotos_disk'));
                 $item->fotos()->create(['caminho' => $caminho]);
                 $totalFotos++;
             }
@@ -103,7 +114,7 @@ class ItemController extends Controller
             ]);
             $item->registrarHistorico(
                 'status_encontrado',
-                "Status definido como Encontrado — em custódia na {$dados['local_guarda']}"
+                "Status definido como Encontrado - em custódia na {$dados['local_guarda']}"
             );
         }
 
@@ -145,17 +156,41 @@ class ItemController extends Controller
 
     public function edit(Item $item)
     {
+        if ($bloqueado = $this->itemFinalizado($item)) {
+            return $bloqueado;
+        }
+
         $item->load(['itemEncontrado', 'fotos']);
+
+        // Devolvido e Doado são definidos por ações próprias na tela do item.
+        $statusOpcoes = $item->status === StatusItem::PERDIDO
+            ? [StatusItem::PERDIDO, StatusItem::ENCONTRADO]
+            : [$item->status];
 
         return view('itens.cadastro', [
             'item' => $item,
             'locais' => self::LOCAIS,
             'locaisGuarda' => self::LOCAIS_GUARDA,
+            'statusOpcoes' => $statusOpcoes,
         ]);
+    }
+
+    private function itemFinalizado(Item $item)
+    {
+        if (! $item->status->finalizado()) {
+            return null;
+        }
+
+        return redirect()->route('itens.show', $item)
+            ->withErrors(['item' => 'Itens devolvidos ou doados não podem mais ser alterados.']);
     }
 
     public function update(UpdateItemRequest $request, Item $item)
     {
+        if ($bloqueado = $this->itemFinalizado($item)) {
+            return $bloqueado;
+        }
+
         $dados = $request->validated();
         $statusAnterior = $item->status;
 
@@ -175,13 +210,10 @@ class ItemController extends Controller
         }
 
         if ($statusAnterior->value !== $dados['status']) {
-            $descricoes = [
-                'encontrado' => "Status definido como Encontrado — em custódia na {$dados['local_guarda']}",
-                'devolvido' => 'Item devolvido ao proprietário',
-                'doado' => 'Item doado após 30 dias sem reclamação',
-                'perdido' => 'Status alterado para Perdido',
-            ];
-            $item->registrarHistorico('mudanca_status', $descricoes[$dados['status']] ?? 'Status atualizado');
+            $item->registrarHistorico(
+                'mudanca_status',
+                "Status definido como Encontrado - em custódia na {$dados['local_guarda']}"
+            );
         }
 
         // Remove as fotos marcadas para exclusão
@@ -189,7 +221,7 @@ class ItemController extends Controller
         if ($request->filled('remover_fotos')) {
             $fotosParaRemover = $item->fotos()->whereIn('id', $request->input('remover_fotos'))->get();
             foreach ($fotosParaRemover as $foto) {
-                Storage::disk('public')->delete($foto->caminho);
+                Storage::disk(config('filesystems.fotos_disk'))->delete($foto->caminho);
                 $foto->delete();
                 $totalRemovidas++;
             }
@@ -199,7 +231,7 @@ class ItemController extends Controller
         $totalAdicionadas = 0;
         if ($request->hasFile('fotos')) {
             foreach ($request->file('fotos') as $foto) {
-                $caminho = $foto->store('itens', 'public');
+                $caminho = $foto->store('itens', config('filesystems.fotos_disk'));
                 $item->fotos()->create(['caminho' => $caminho]);
                 $totalAdicionadas++;
             }
@@ -247,20 +279,73 @@ class ItemController extends Controller
         ]);
     }
 
-    /**
-     * Ação rápida da tela "Itens Próximos da Doação": marca o item como
-     * Doado sem precisar abrir o formulário completo de edição.
-     */
-    public function marcarDoado(Item $item)
+    /** Doado é um estado final: encerra também as reivindicações ainda pendentes. */
+    public function marcarDoado(Item $item, ReivindicacaoService $reivindicacoes)
     {
-        if ($item->status !== StatusItem::ENCONTRADO) {
+        $doado = DB::transaction(function () use ($item, $reivindicacoes) {
+            $item = Item::whereKey($item->id)->lockForUpdate()->firstOrFail();
+
+            if ($item->status !== StatusItem::ENCONTRADO) {
+                return false;
+            }
+
+            $item->update(['status' => StatusItem::DOADO]);
+            $item->registrarHistorico('mudanca_status', 'Item doado após '.self::DIAS_PARA_DOACAO.' dias sem reclamação');
+            $reivindicacoes->encerrarPendentes($item);
+
+            return true;
+        });
+
+        if (! $doado) {
             return back()->withErrors(['item' => 'Só é possível doar itens com status Encontrado.']);
         }
 
-        $item->update(['status' => StatusItem::DOADO]);
-        $item->registrarHistorico('mudanca_status', 'Item doado após '.self::DIAS_PARA_DOACAO.' dias sem reclamação');
+        return redirect()->route('itens.show', $item)->with('sucesso', "Item \"{$item->nome}\" marcado como doado.");
+    }
 
-        return redirect()->route('itens.proximos-doacao')->with('sucesso', "Item \"{$item->nome}\" marcado como doado.");
+    /**
+     * Devolvido é um estado final, definido manualmente: o servidor escolhe
+     * o aluno que retirou o item, que passa a constar como dono.
+     */
+    public function devolver(Request $request, Item $item, ReivindicacaoService $reivindicacoes)
+    {
+        $request->validate(['aluno_id' => ['required', 'uuid']], [
+            'aluno_id.required' => 'Selecione o aluno que retirou o item.',
+        ]);
+
+        $aluno = User::where('id', $request->input('aluno_id'))->where('tipo', TipoUsuario::ALUNO)->first();
+
+        if (! $aluno) {
+            return back()->withErrors(['aluno_id' => 'Aluno inválido.']);
+        }
+
+        $devolvido = DB::transaction(function () use ($item, $aluno, $reivindicacoes) {
+            $item = Item::whereKey($item->id)->lockForUpdate()->firstOrFail();
+
+            if ($item->status !== StatusItem::ENCONTRADO) {
+                return false;
+            }
+
+            $item->update(['status' => StatusItem::DEVOLVIDO, 'dono_id' => $aluno->id]);
+            $item->registrarHistorico('devolucao', "Item devolvido a {$aluno->nome}");
+            $reivindicacoes->encerrarPendentes($item);
+
+            return true;
+        });
+
+        if (! $devolvido) {
+            return back()->withErrors(['item' => 'Só é possível devolver itens com status Encontrado.']);
+        }
+
+        Avisos::aluno(
+            $aluno,
+            'Item devolvido',
+            "O item \"{$item->nome}\" foi registrado como devolvido a você.",
+            "O item \"{$item->nome}\" foi registrado como devolvido a {$aluno->nome}.",
+            route('itens.show', $item),
+        );
+
+        return back()->with('sucesso', "Item devolvido a {$aluno->nome}.");
     }
 
     /**

@@ -26,13 +26,13 @@ class AuthenticatedSessionController extends Controller
 
         if ($dados['perfil'] === 'responsavel') {
             // Responsável não segue domínio institucional fixo (normalmente
-            // é alguém de fora do IFSC) — usa o e-mail completo digitado.
+            // é alguém de fora do IFSC) - usa o e-mail completo digitado.
             $email = mb_strtolower(trim($dados['email']));
         } else {
             // Simulação do login institucional (LDAP) para fins de TCC: o
             // usuário digita só a parte antes do "@" (como no Moodle/SIGAA),
             // e aqui completamos com o domínio conforme o perfil escolhido.
-            // Em produção, isso seria substituído pelo bind LDAP real — ver
+            // Em produção, isso seria substituído pelo bind LDAP real - ver
             // App\Services\LdapAuthService.
             $dominio = $dados['perfil'] === 'servidor' ? '@ifsc.edu.br' : '@aluno.ifsc.edu.br';
             $email = mb_strtolower(trim($dados['usuario'])).$dominio;

@@ -52,6 +52,18 @@
         </div>
       </div>
       <span class="badge">{{ $usuario->tipo->label() }}</span>
+      @if ($usuario->isResponsavel())
+        <form id="form-vinculo-{{ $usuario->id }}" method="POST" action="{{ route('responsaveis.vincular', $usuario) }}" hidden>@csrf</form>
+        <button type="button" class="btn btn-sm"
+                data-picker
+                data-picker-url="{{ route('usuarios.index', ['modo' => 'selecao', 'tipo' => 'aluno', 'multiplo' => 1]) }}"
+                data-picker-multiple="true"
+                data-picker-form="#form-vinculo-{{ $usuario->id }}"
+                data-picker-title="Vincular alunos a {{ $usuario->nome }}"
+                data-picker-confirm-label="Vincular">
+          Vincular aluno
+        </button>
+      @endif
       @if (is_null($usuario->password))
         <span class="badge badge-lost" title="Ainda não definiu a senha">Senha pendente</span>
       @endif

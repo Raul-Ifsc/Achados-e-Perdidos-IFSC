@@ -77,6 +77,12 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    /** Quem deve receber os avisos do aluno: ele mesmo e seus responsáveis. */
+    public function destinatariosDeAviso()
+    {
+        return collect([$this])->merge($this->responsaveisVinculados);
+    }
+
     /** Itens cadastrados por este usuário. */
     public function itensCadastrados()
     {
@@ -99,11 +105,6 @@ class User extends Authenticatable
     public function custodias()
     {
         return $this->hasMany(ItemEncontrado::class, 'responsavel_id');
-    }
-
-    public function notificacoes()
-    {
-        return $this->hasMany(Notificacao::class, 'usuario_id');
     }
 
     /**

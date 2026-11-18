@@ -30,7 +30,7 @@ class RedefinirSenhaNotification extends Notification
         ], false));
 
         return (new MailMessage)
-            ->subject('Redefinição de senha — Achados e Perdidos IFSC Tubarão')
+            ->subject('Redefinição de senha - Achados e Perdidos IFSC Tubarão')
             ->greeting('Olá, '.$notifiable->nome.'!')
             ->line('Recebemos um pedido para definir/redefinir a senha da sua conta no Sistema de Achados e Perdidos.')
             ->action('Definir nova senha', $url)

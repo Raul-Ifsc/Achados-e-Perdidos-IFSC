@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Definir Senha — Achados e Perdidos IFSC Tubarão</title>
+<title>Definir Senha - Achados e Perdidos IFSC Tubarão</title>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="{{ asset('css/app.css') }}" rel="stylesheet"/>
 <style>
@@ -23,7 +23,7 @@
         </a>
       </div>
       <div class="login-title">
-        <strong>Instituto Federal SC — Câmpus Tubarão</strong>
+        <strong>Instituto Federal SC - Câmpus Tubarão</strong>
         <small>Sistema de Achados e Perdidos</small>
       </div>
       <div class="panel">
@@ -48,12 +48,12 @@
             </div>
             <div class="form-group">
               <label for="password">Nova senha <span class="required">*</span></label>
-              <input type="password" id="password" name="password" required minlength="6">
+              <input type="password" id="password" name="password" required minlength="6" autocomplete="new-password">
               <div class="field-hint">Mínimo de 6 caracteres.</div>
             </div>
             <div class="form-group">
               <label for="password_confirmation">Confirmar nova senha <span class="required">*</span></label>
-              <input type="password" id="password_confirmation" name="password_confirmation" required minlength="6">
+              <input type="password" id="password_confirmation" name="password_confirmation" required minlength="6" autocomplete="new-password">
             </div>
 
             <div class="form-actions" style="justify-content:stretch">
@@ -65,5 +65,6 @@
       </div>
     </div>
   </div>
+  <script src="{{ asset('js/senha.js') }}"></script>
 </body>
 </html>

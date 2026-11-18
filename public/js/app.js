@@ -1,5 +1,5 @@
 /* ============================================================
-   Achados e Perdidos — comportamentos de interface
+   Achados e Perdidos - comportamentos de interface
    (pop-ups, seletor de alunos com pesquisa). Sem dependências.
    ============================================================ */
 (function () {
@@ -122,7 +122,8 @@
              data-picker-target="#caixa-de-chips"
              data-picker-name="aluno_ids[]"
 
-             # modo "enviar": preenche input[name=aluno_id] e envia o form
+             # modo "enviar": preenche input[name=aluno_id] (ou aluno_ids[], se
+             # múltiplo) e envia o form
              data-picker-form="#form-definir-dono">
      ------------------------------------------------------------ */
   var seletor = null;   // elementos do pop-up (criado na 1ª vez que usar)
@@ -272,8 +273,17 @@
 
     if (estado.form) {
       var campo = estado.form.querySelector('input[name="aluno_id"]');
-      if (!campo) return;
-      campo.value = escolhidos[0].id;
+      if (campo) {
+        campo.value = escolhidos[0].id;
+      } else {
+        escolhidos.forEach(function (aluno) {
+          var oculto = document.createElement('input');
+          oculto.type = 'hidden';
+          oculto.name = 'aluno_ids[]';
+          oculto.value = aluno.id;
+          estado.form.appendChild(oculto);
+        });
+      }
       fecharModal(seletor.overlay);
       estado.form.submit();
       return;

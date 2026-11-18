@@ -15,7 +15,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // O modelo de paginação padrão do Laravel é feito para Tailwind CSS
-        // (que este projeto não usa) — por isso usamos um modelo próprio,
+        // (que este projeto não usa) - por isso usamos um modelo próprio,
         // estilizado em public/css/app.css.
         Paginator::defaultView('pagination.custom');
     }

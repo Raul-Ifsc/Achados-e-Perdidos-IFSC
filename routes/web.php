@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\FotoController;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\NotificacaoController;
 use App\Http\Controllers\PainelResponsavelController;
 use App\Http\Controllers\ReivindicacaoController;
 use App\Http\Controllers\ResponsavelController;
@@ -45,16 +46,15 @@ Route::middleware('auth')->group(function () {
     Route::get('itens/criar', [ItemController::class, 'create'])->name('itens.create');
     Route::post('itens', [ItemController::class, 'store'])->name('itens.store');
 
-    // Precisa vir ANTES de itens/{item} — senão "proximos-doacao" seria
+    // Precisa vir ANTES de itens/{item} - senão "proximos-doacao" seria
     // interpretado como um ID de item pela rota curinga abaixo.
     Route::middleware('servidor')->group(function () {
         Route::get('itens/proximos-doacao', [ItemController::class, 'proximosDoacao'])->name('itens.proximos-doacao');
-        Route::post('itens/{item}/marcar-doado', [ItemController::class, 'marcarDoado'])->name('itens.marcar-doado');
     });
 
     Route::get('itens/{item}', [ItemController::class, 'show'])->name('itens.show');
 
-    // "É meu" — qualquer aluno autenticado
+    // "É meu" - qualquer aluno autenticado
     Route::post('itens/{item}/reivindicacoes', [ReivindicacaoController::class, 'store'])
         ->name('reivindicacoes.store');
 
@@ -67,15 +67,19 @@ Route::middleware('auth')->group(function () {
             ->name('reivindicacoes.aprovar');
         Route::patch('reivindicacoes/{reivindicacao}/recusar', [ReivindicacaoController::class, 'recusar'])
             ->name('reivindicacoes.recusar');
-        Route::post('itens/{item}/definir-dono', [ReivindicacaoController::class, 'definirDono'])
-            ->name('itens.definir-dono');
+        Route::post('itens/{item}/devolver', [ItemController::class, 'devolver'])->name('itens.devolver');
+        Route::post('itens/{item}/marcar-doado', [ItemController::class, 'marcarDoado'])->name('itens.marcar-doado');
 
         Route::get('responsaveis/criar', [ResponsavelController::class, 'create'])->name('responsaveis.create');
         Route::post('responsaveis', [ResponsavelController::class, 'store'])->name('responsaveis.store');
+        Route::post('responsaveis/{responsavel}/alunos', [ResponsavelController::class, 'vincular'])->name('responsaveis.vincular');
 
         Route::get('usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
-
     });
+
+    // Sino de notificações
+    Route::get('notificacoes/{id}', [NotificacaoController::class, 'abrir'])->name('notificacoes.abrir');
+    Route::post('notificacoes/ler-todas', [NotificacaoController::class, 'lerTodas'])->name('notificacoes.ler-todas');
 
     // Exclusivo de responsáveis: ver os alunos vinculados a eles
     Route::middleware('responsavel')->group(function () {

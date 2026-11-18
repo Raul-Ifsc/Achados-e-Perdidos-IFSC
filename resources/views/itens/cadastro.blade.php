@@ -48,7 +48,7 @@
           <div class="form-group">
             <label>{{ $item ? 'Adicionar Novas Fotos' : 'Fotos do Item' }} <span style="color:var(--hint);font-weight:400;text-transform:none;letter-spacing:0">(opcional)</span></label>
             <div class="upload-area" id="upload-area" onclick="document.getElementById('fotos-input').click()">
-              <div class="upload-area__icon">📷</div>
+              <div class="upload-area__icon"></div>
               <span id="upload-area-text">Clique para selecionar fotos ou arraste aqui</span>
             </div>
             <input type="file" id="fotos-input" name="fotos[]" accept="image/*" multiple style="display:none">
@@ -59,7 +59,7 @@
             <label for="nome">Nome do Item <span class="required">*</span></label>
             <input type="text" id="nome" name="nome" value="{{ old('nome', $item->nome ?? '') }}" placeholder="Ex.: Celular preto, Caderno azul..." required>
             <div class="match-alert" id="match-alert">
-              🔍 Encontramos <strong id="match-count">0</strong> item(ns) parecido(s) registrado(s) recentemente.
+              Encontramos <strong id="match-count">0</strong> item(ns) parecido(s) registrado(s) recentemente.
               <a href="{{ route('itens.index') }}">Deseja vê-los antes de cadastrar?</a>
             </div>
           </div>
@@ -73,7 +73,8 @@
             <div class="form-group">
               <label for="data_ocorrencia">{{ auth()->user()->isAluno() ? 'Data / Hora da Perda' : 'Data / Hora do Achado' }} <span class="required">*</span></label>
               <input type="datetime-local" id="data_ocorrencia" name="data_ocorrencia"
-                value="{{ old('data_ocorrencia', $item?->data_ocorrencia?->format('Y-m-d\TH:i') ?? now()->format('Y-m-d\TH:i')) }}" required>
+                value="{{ old('data_ocorrencia', $item?->data_ocorrencia?->format('Y-m-d\TH:i') ?? now()->format('Y-m-d\TH:i')) }}"
+                min="2000-01-01T00:00" max="{{ now()->format('Y-m-d\TH:i') }}" required>
             </div>
             <div class="form-group">
               <label for="local">Local <span style="color:var(--hint);font-weight:400;text-transform:none;letter-spacing:0">(opcional)</span></label>
@@ -91,19 +92,15 @@
           <div class="form-group">
             <div class="form-section-title">
               <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              Campos Exclusivos — Servidor
+              Campos Exclusivos - Servidor
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label for="status">Status do Item <span class="required">*</span></label>
                 <select id="status" name="status" required>
-                  @php $statusValorAtual = old('status', $item->status->value ?? 'encontrado'); @endphp
-                  <option value="encontrado" @selected($statusValorAtual === 'encontrado')>Encontrado</option>
-                  <option value="devolvido" @selected($statusValorAtual === 'devolvido')>Devolvido</option>
-                  <option value="doado" @selected($statusValorAtual === 'doado')>Doado</option>
-                  @if ($item)
-                    <option value="perdido" @selected($statusValorAtual === 'perdido')>Perdido</option>
-                  @endif
+                  @foreach ($statusOpcoes as $opcao)
+                    <option value="{{ $opcao->value }}" @selected(old('status', $item->status->value ?? 'encontrado') === $opcao->value)>{{ $opcao->label() }}</option>
+                  @endforeach
                 </select>
               </div>
               <div class="form-group">
@@ -164,7 +161,7 @@
           </div>
         @empty
           <div class="empty-state">
-            <div class="empty-state__icon">📋</div>
+            <div class="empty-state__icon"></div>
             <div class="empty-state__text">Nenhum item cadastrado ainda.</div>
           </div>
         @endforelse
@@ -211,7 +208,7 @@
         areaText.textContent = 'Clique para selecionar fotos ou arraste aqui';
         return;
       }
-      areaText.textContent = arquivos.length + ' foto(s) selecionada(s) — clique para trocar';
+      areaText.textContent = arquivos.length + ' foto(s) selecionada(s) - clique para trocar';
       arquivos.forEach(function(arquivo){
         var reader = new FileReader();
         reader.onload = function(ev){
