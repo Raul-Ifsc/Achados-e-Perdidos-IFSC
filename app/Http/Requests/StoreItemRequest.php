@@ -24,8 +24,8 @@ class StoreItemRequest extends FormRequest
 
         // Campos exclusivos do servidor (custódia física do item)
         if ($this->user()?->isServidor()) {
-            $rules['status'] = ['required', 'in:encontrado'];
-            $rules['local_guarda'] = ['required_if:status,encontrado', 'nullable', 'string', 'max:100'];
+            $rules['status'] = ['required', 'in:perdido,encontrado'];
+            $rules['meses_para_doacao'] = ['required_if:status,encontrado', 'nullable', 'integer', 'min:1', 'max:24'];
         }
 
         return $rules;
@@ -42,7 +42,10 @@ class StoreItemRequest extends FormRequest
             'data_ocorrencia.before_or_equal' => 'A data da ocorrência não pode ser no futuro.',
             'data_ocorrencia.after_or_equal' => 'Informe uma data a partir do ano 2000.',
             'fotos.max' => 'Envie no máximo 5 fotos por item.',
-            'local_guarda.required_if' => 'Informe o local de guarda física.',
+            'status.required' => 'Escolha entre "Perdi um item" e "Encontrei um item".',
+            'meses_para_doacao.required_if' => 'Informe o prazo para doação/descarte.',
+            'meses_para_doacao.min' => 'O prazo deve ser de pelo menos 1 mês.',
+            'meses_para_doacao.max' => 'O prazo deve ser de no máximo 24 meses.',
         ];
     }
 }

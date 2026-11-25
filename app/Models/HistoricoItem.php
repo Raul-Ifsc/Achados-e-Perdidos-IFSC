@@ -40,6 +40,7 @@ class HistoricoItem extends Model
         return match ($this->tipo_evento) {
             'reivindicacao_aprovada' => 'Reivindicação aprovada',
             'dono_definido', 'devolucao' => 'Item devolvido ao proprietário',
+            'dono_automatico' => 'Item atribuído ao aluno que o cadastrou',
             default => $this->descricao,
         };
     }

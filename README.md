@@ -86,8 +86,8 @@ mesma configuração de e-mail do `.env`).
   reivindicações de cada um.
 - **Próximos da Doação** (menu, exclusivo do Servidor): itens com status
   Encontrado, ordenados pelos que estão em custódia há mais tempo. Mostra
-  quantos dias faltam para completar 30 dias (ou um aviso "Pode doar" se
-  já passou), com um botão de ação rápida para marcar como Doado sem
+  quantos dias faltam para completar o prazo de doação do item, definido no cadastro (padrão de 6 meses; ou um aviso "Pode doar" se
+  já passou), com um botão de ação rápida para marcar como Doado/Descartado sem
   precisar abrir o formulário completo de edição.
 
 ### Pop-ups e navegação
@@ -190,11 +190,13 @@ UUID, como especificado no relatório.
 
 ## Regras de negócio implementadas
 
+- **Cadastro (servidor)**: escolhe entre "Perdi um item" (perdido) e "Encontrei um item" (encontrado, com prazo em meses para doação/descarte). Itens perdidos têm o botão **Item encontrado** na tela do item, que pede o prazo.
+- **Celular**: o site é responsivo e o cadastro tem o botão "Tirar foto", que abre direto a câmera.
 - **Aluno**: busca/filtra itens, vê detalhes, cadastra item **perdido** e registra
   reivindicação ("É meu") com justificativa. Cada aluno pode ter só uma
   reivindicação pendente por item; quem teve a reivindicação recusada pode tentar de novo.
 - **Servidor**: faz o mesmo que o aluno e ainda cadastra itens **encontrados**, edita
-  registros, aprova ou recusa reivindicações, marca o item como **doado** e como
+  registros, aprova ou recusa reivindicações, marca o item como **doado/descartado** e como
   **devolvido** (escolhendo o aluno que o retirou).
 - **Status**: perdido -> encontrado -> devolvido ou doado. Devolvido e Doado são finais:
   o item não pode mais ser alterado. Ao aprovar uma reivindicação, as demais pendentes

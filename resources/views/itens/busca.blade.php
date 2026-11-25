@@ -24,11 +24,11 @@
             @endforeach
           </select>
 
-          <div class="filter-label">Local</div>
-          <select class="filter-select" name="local" onchange="this.form.submit()">
+          <div class="filter-label">Local de Guarda</div>
+          <select class="filter-select" name="local_guarda" onchange="this.form.submit()">
             <option value="">Todos os locais</option>
-            @foreach ($locais as $local)
-              <option value="{{ $local }}" @selected(($filtros['local'] ?? '') === $local)>{{ $local }}</option>
+            @foreach ($locaisGuarda as $guarda)
+              <option value="{{ $guarda }}" @selected(($filtros['local_guarda'] ?? '') === $guarda)>{{ $guarda }}</option>
             @endforeach
           </select>
 
@@ -75,7 +75,7 @@
               <a class="btn btn-sm" href="{{ route('itens.show', $item) }}">Detalhes</a>
               @if (auth()->user()->isServidor())
                 <a class="btn btn-sm" href="{{ route('itens.edit', $item) }}">Editar</a>
-              @elseif ($item->status->value === 'encontrado')
+              @elseif ($item->status->value === 'encontrado' && ! $item->dono_id)
                 <a class="btn btn-sm btn-outline-green" href="{{ route('itens.show', $item) }}#reivindicar">É meu</a>
               @endif
             </div>

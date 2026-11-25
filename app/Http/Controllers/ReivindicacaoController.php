@@ -12,21 +12,40 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Fluxo de reivindicação ("É meu"): justificativa do aluno e decisão do servidor. */
+/** Fluxo de reivindicação ("É meu"): justificativa do aluno (ou do responsável, em nome dele) e decisão do servidor. */
 class ReivindicacaoController extends Controller
 {
     public function store(Request $request, Item $item)
     {
-        abort_if($request->user()->isServidor(), 403, 'Reivindicações são exclusivas do perfil Aluno.');
+        $user = $request->user();
+        abort_if($user->isServidor(), 403, 'Reivindicações são exclusivas dos perfis Aluno e Responsável.');
 
-        $request->validate([
-            'justificativa' => ['required', 'string', 'min:10', 'max:1000'],
-        ], [
-            'justificativa.required' => 'Descreva um detalhe que prove que o item é seu.',
+        $regras = ['justificativa' => ['required', 'string', 'min:10', 'max:1000']];
+        if ($user->isResponsavel()) {
+            $regras['aluno_id'] = ['required', 'uuid'];
+        }
+
+        $request->validate($regras, [
+            'justificativa.required' => 'Descreva um detalhe que prove que o item é do aluno.',
             'justificativa.min' => 'Descreva com mais detalhes (mínimo de 10 caracteres).',
+            'aluno_id.required' => 'Selecione o aluno pelo qual você está reivindicando o item.',
+            'aluno_id.uuid' => 'Aluno inválido.',
         ]);
 
-        $reivindicacao = DB::transaction(function () use ($request, $item) {
+        // A reivindicação é sempre do aluno: o responsável escolhe um dos alunos vinculados a ele.
+        if ($user->isResponsavel()) {
+            $aluno = $user->alunosVinculados()->where('usuarios.id', $request->input('aluno_id'))->first();
+
+            if (! $aluno) {
+                throw ValidationException::withMessages([
+                    'aluno_id' => 'Aluno inválido. Selecione um dos alunos vinculados à sua conta.',
+                ]);
+            }
+        } else {
+            $aluno = $user;
+        }
+
+        $reivindicacao = DB::transaction(function () use ($request, $item, $aluno, $user) {
             // Bloqueia o item para que dois envios simultâneos não passem juntos pelas regras.
             $item = Item::whereKey($item->id)->lockForUpdate()->firstOrFail();
 
@@ -35,16 +54,18 @@ class ReivindicacaoController extends Controller
             }
 
             $jaPendente = $item->reivindicacoes()
-                ->where('aluno_id', $request->user()->id)
+                ->where('aluno_id', $aluno->id)
                 ->where('status', StatusReivindicacao::PENDENTE)
                 ->exists();
 
             if ($jaPendente) {
-                $this->bloquear('Você já tem uma reivindicação aguardando resposta neste item.');
+                $this->bloquear($user->isResponsavel()
+                    ? 'Já existe uma reivindicação aguardando resposta deste aluno neste item.'
+                    : 'Você já tem uma reivindicação aguardando resposta neste item.');
             }
 
             return $item->reivindicacoes()->create([
-                'aluno_id' => $request->user()->id,
+                'aluno_id' => $aluno->id,
                 'justificativa' => $request->input('justificativa'),
             ]);
         });
@@ -58,7 +79,11 @@ class ReivindicacaoController extends Controller
             );
         }
 
-        return back()->with('sucesso', 'Seu interesse foi registrado e enviado para análise da secretaria. Você será avisado sobre o resultado.');
+        $mensagem = $user->isResponsavel()
+            ? "O interesse foi registrado em nome de {$aluno->nome} e enviado para análise da secretaria. Você será avisado sobre o resultado."
+            : 'Seu interesse foi registrado e enviado para análise da secretaria. Você será avisado sobre o resultado.';
+
+        return back()->with('sucesso', $mensagem);
     }
 
     public function aprovar(Reivindicacao $reivindicacao, ReivindicacaoService $service)

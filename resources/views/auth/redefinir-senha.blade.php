@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <link href="{{ asset('css/app.css') }}" rel="stylesheet"/>
 <style>
-  .login-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); padding:24px 0; }
+  .login-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); padding:24px 12px; }
   .login-panel { width:100%; max-width:380px; }
   .login-title { text-align:center; margin-bottom:18px; }
   .login-title strong { display:block; font-size:16px; color:var(--green-dark); }

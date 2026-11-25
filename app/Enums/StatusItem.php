@@ -21,7 +21,7 @@ enum StatusItem: string
             self::PERDIDO => 'Perdido',
             self::ENCONTRADO => 'Encontrado',
             self::DEVOLVIDO => 'Devolvido',
-            self::DOADO => 'Doado',
+            self::DOADO => 'Doado/Descartado',
         };
     }
 

@@ -23,14 +23,15 @@ class ItemController extends Controller
         'Corredor', 'Área Externa', 'Coordenação', 'Portaria',
     ];
 
-    private const LOCAIS_GUARDA = ['Secretaria', 'Sala dos Professores', 'Coordenação', 'Portaria', 'Biblioteca'];
+    /** Único local de guarda física: todo item encontrado fica na Coordenadoria Pedagógica. */
+    private const LOCAL_GUARDA = 'Coordenadoria Pedagógica';
 
-    /** Dias em custódia a partir dos quais um item encontrado pode ser doado. */
-    private const DIAS_PARA_DOACAO = 30;
+    /** Prazo padrão (em meses) até um item encontrado poder ser doado/descartado; o servidor pode escolher outro. */
+    private const PRAZO_PADRAO_MESES = 6;
 
     /**
      * Página "Buscar Item": listagem com filtros de descrição, status,
-     * local e data, disponível para ambos os perfis (aluno e servidor).
+     * local de guarda e data, disponível para ambos os perfis (aluno e servidor).
      */
     public function index(Request $request)
     {
@@ -39,7 +40,7 @@ class ItemController extends Controller
             'data' => ['nullable', 'date'],
         ]);
 
-        $filtros = $request->only(['descricao', 'status', 'local', 'data']);
+        $filtros = $request->only(['descricao', 'status', 'local_guarda', 'data']);
 
         $itens = Item::query()
             ->with(['itemEncontrado', 'usuario', 'fotos'])
@@ -47,6 +48,10 @@ class ItemController extends Controller
             ->orderByDesc('data_ocorrencia')
             ->paginate(10)
             ->withQueryString();
+
+        // Locais de guarda para o filtro: o atual mais os que já constam em itens antigos.
+        $locaisGuarda = ItemEncontrado::query()->distinct()->pluck('local_guarda')
+            ->push(self::LOCAL_GUARDA)->unique()->sort()->values()->all();
 
         $meusItens = auth()->user()
             ->itensCadastrados()
@@ -58,24 +63,24 @@ class ItemController extends Controller
         return view('itens.busca', [
             'itens' => $itens,
             'filtros' => $filtros,
-            'locais' => self::LOCAIS,
+            'locaisGuarda' => $locaisGuarda,
             'meusItens' => $meusItens,
             'statusOpcoes' => StatusItem::cases(),
         ]);
     }
 
     /**
-     * Página "Cadastrar Item". Alunos só cadastram itens PERDIDOS;
-     * servidores podem registrar itens ENCONTRADOS (com custódia),
-     * DEVOLVIDOS ou DOADOS diretamente.
+     * Página "Cadastrar Item". Alunos só registram itens perdidos; servidores
+     * escolhem entre "Perdi um item" (perdido) e "Encontrei um item" (encontrado,
+     * com custódia e prazo para doação).
      */
     public function create()
     {
         return view('itens.cadastro', [
             'item' => null,
             'locais' => self::LOCAIS,
-            'locaisGuarda' => self::LOCAIS_GUARDA,
-            'statusOpcoes' => [StatusItem::ENCONTRADO],
+            'localGuarda' => self::LOCAL_GUARDA,
+            'prazoPadrao' => self::PRAZO_PADRAO_MESES,
         ]);
     }
 
@@ -107,14 +112,17 @@ class ItemController extends Controller
         $item->registrarHistorico('cadastro', 'Item cadastrado no sistema');
 
         if ($user->isServidor() && $status === StatusItem::ENCONTRADO->value) {
+            $meses = (int) $dados['meses_para_doacao'];
             ItemEncontrado::create([
                 'item_id' => $item->id,
-                'local_guarda' => $dados['local_guarda'],
+                'local_guarda' => self::LOCAL_GUARDA,
                 'responsavel_id' => $user->id,
+                'meses_para_doacao' => $meses,
+                'encontrado_em' => $dados['data_ocorrencia'],
             ]);
             $item->registrarHistorico(
                 'status_encontrado',
-                "Status definido como Encontrado - em custódia na {$dados['local_guarda']}"
+                'Item encontrado - em custódia na '.self::LOCAL_GUARDA.' (prazo para doação/descarte: '.self::meses($meses).')'
             );
         }
 
@@ -130,8 +138,15 @@ class ItemController extends Controller
     {
         $item->load(['itemEncontrado.responsavel', 'fotos', 'historico', 'reivindicacoes.aluno', 'usuario', 'dono']);
 
+        // O responsável reivindica em nome de um dos alunos vinculados a ele.
+        $user = auth()->user();
+        $alunosVinculados = $user->isResponsavel()
+            ? $user->alunosVinculados()->orderBy('nome')->get()
+            : collect();
+
         return view('itens.show', [
             'item' => $item,
+            'alunosVinculados' => $alunosVinculados,
             'voltar' => $this->urlParaVoltar(),
         ]);
     }
@@ -162,16 +177,11 @@ class ItemController extends Controller
 
         $item->load(['itemEncontrado', 'fotos']);
 
-        // Devolvido e Doado são definidos por ações próprias na tela do item.
-        $statusOpcoes = $item->status === StatusItem::PERDIDO
-            ? [StatusItem::PERDIDO, StatusItem::ENCONTRADO]
-            : [$item->status];
-
         return view('itens.cadastro', [
             'item' => $item,
             'locais' => self::LOCAIS,
-            'locaisGuarda' => self::LOCAIS_GUARDA,
-            'statusOpcoes' => $statusOpcoes,
+            'localGuarda' => self::LOCAL_GUARDA,
+            'prazoPadrao' => self::PRAZO_PADRAO_MESES,
         ]);
     }
 
@@ -192,28 +202,25 @@ class ItemController extends Controller
         }
 
         $dados = $request->validated();
-        $statusAnterior = $item->status;
+
+        // Item cadastrado já como encontrado: a data do achado acompanha a data editada.
+        $custodia = $item->status === StatusItem::ENCONTRADO ? $item->itemEncontrado : null;
+        $acompanhaData = $custodia?->achadoNoCadastro() ?? false;
 
         $item->update([
             'nome' => $dados['nome'],
             'descricao' => $dados['descricao'],
             'data_ocorrencia' => $dados['data_ocorrencia'],
             'local' => $dados['local'] ?? null,
-            'status' => $dados['status'],
         ]);
 
-        if ($dados['status'] === StatusItem::ENCONTRADO->value) {
-            ItemEncontrado::updateOrCreate(
-                ['item_id' => $item->id],
-                ['local_guarda' => $dados['local_guarda'], 'responsavel_id' => $request->user()->id]
-            );
-        }
-
-        if ($statusAnterior->value !== $dados['status']) {
-            $item->registrarHistorico(
-                'mudanca_status',
-                "Status definido como Encontrado - em custódia na {$dados['local_guarda']}"
-            );
+        if ($custodia) {
+            $custodia->update([
+                'local_guarda' => self::LOCAL_GUARDA,
+                'responsavel_id' => $request->user()->id,
+                'meses_para_doacao' => (int) $dados['meses_para_doacao'],
+                'encontrado_em' => $acompanhaData ? $dados['data_ocorrencia'] : $custodia->encontrado_em,
+            ]);
         }
 
         // Remove as fotos marcadas para exclusão
@@ -254,10 +261,98 @@ class ItemController extends Controller
     }
 
     /**
+     * Item perdido que foi encontrado: passa a ficar sob custódia, com o prazo
+     * (em meses) escolhido pelo servidor até poder ser doado/descartado.
+     */
+    public function marcarEncontrado(Request $request, Item $item)
+    {
+        $dados = $request->validate([
+            'meses_para_doacao' => ['required', 'integer', 'min:1', 'max:24'],
+        ], [
+            'meses_para_doacao.required' => 'Informe o prazo para doação/descarte.',
+            'meses_para_doacao.min' => 'O prazo deve ser de pelo menos 1 mês.',
+            'meses_para_doacao.max' => 'O prazo deve ser de no máximo 24 meses.',
+        ]);
+        $meses = (int) $dados['meses_para_doacao'];
+
+        $encontrado = DB::transaction(function () use ($item, $request, $meses) {
+            $item = Item::whereKey($item->id)->lockForUpdate()->firstOrFail();
+
+            if ($item->status !== StatusItem::PERDIDO) {
+                return false;
+            }
+
+            $item->update(['status' => StatusItem::ENCONTRADO]);
+            ItemEncontrado::updateOrCreate(
+                ['item_id' => $item->id],
+                [
+                    'local_guarda' => self::LOCAL_GUARDA,
+                    'responsavel_id' => $request->user()->id,
+                    'meses_para_doacao' => $meses,
+                    'encontrado_em' => now(),
+                ]
+            );
+            $item->registrarHistorico(
+                'status_encontrado',
+                'Item encontrado - em custódia na '.self::LOCAL_GUARDA.' (prazo para doação/descarte: '.self::meses($meses).')'
+            );
+
+            return true;
+        });
+
+        if (! $encontrado) {
+            return back()->withErrors(['item' => 'Só é possível registrar como encontrado um item que está como perdido.']);
+        }
+
+        // Item perdido cadastrado por um aluno: já é dele, sem "É meu".
+        $item->refresh();
+        $autor = $item->usuario;
+        $avisouAluno = $autor?->isAluno() ?? false;
+        if ($avisouAluno) {
+            $this->atribuirAoAutor($item, $autor);
+        }
+
+        return redirect()->route('itens.show', $item)->with(
+            'sucesso',
+            "Item \"{$item->nome}\" registrado como encontrado.".($avisouAluno ? ' O aluno que o cadastrou foi avisado.' : '')
+        );
+    }
+
+    private static function meses(int $n): string
+    {
+        return $n.($n === 1 ? ' mês' : ' meses');
+    }
+
+    private static function dias(int $n): string
+    {
+        return $n.($n === 1 ? ' dia' : ' dias');
+    }
+
+    /**
+     * Atribui automaticamente ao aluno que cadastrou o item perdido, assim que
+     * ele é encontrado, e avisa o aluno e seus responsáveis (sistema e e-mail).
+     */
+    private function atribuirAoAutor(Item $item, User $autor): void
+    {
+        $item->update(['dono_id' => $autor->id]);
+        $item->registrarHistorico('dono_automatico', "Item atribuído automaticamente a {$autor->nome}, que o cadastrou como perdido");
+
+        $local = self::LOCAL_GUARDA;
+
+        Avisos::aluno(
+            $autor,
+            'Seu item foi encontrado',
+            "O item \"{$item->nome}\", que você cadastrou como perdido, foi encontrado. Retire-o em: {$local}.",
+            "O item \"{$item->nome}\", cadastrado como perdido por {$autor->nome}, foi encontrado. Pode ser retirado em: {$local}.",
+            route('itens.show', $item),
+        );
+    }
+
+    /**
      * Página "Itens Próximos da Doação": itens com status Encontrado,
      * ordenados pelos que estão em custódia há mais tempo primeiro —
      * ajuda o servidor a decidir o que já pode ser doado (regra de
-     * negócio: 30 dias em custódia sem reivindicação aprovada).
+     * negócio: prazo definido no cadastro, padrão de 6 meses, sem reivindicação aprovada).
      */
     public function proximosDoacao()
     {
@@ -267,40 +362,62 @@ class ItemController extends Controller
             ->orderBy('data_ocorrencia')
             ->get()
             ->map(function (Item $item) {
-                $dias = (int) $item->data_ocorrencia->diffInDays(now());
-                $item->dias_em_custodia = $dias;
-                $item->dias_restantes_doacao = self::DIAS_PARA_DOACAO - $dias;
+                $custodia = $item->itemEncontrado;
+                $inicio = $custodia?->inicioCustodia() ?? $item->data_ocorrencia;
+                $limite = $custodia?->limiteDoacao() ?? $inicio->copy()->addMonthsNoOverflow(self::PRAZO_PADRAO_MESES);
+
+                $item->inicio_custodia = $inicio;
+                $item->dias_em_custodia = max(0, (int) $inicio->diffInDays(now()));
+                $item->dias_restantes_doacao = (int) ceil(now()->diffInDays($limite, false));
+
                 return $item;
-            });
+            })
+            ->sortBy('dias_restantes_doacao')
+            ->values();
 
         return view('itens.proximos-doacao', [
             'itens' => $itens,
-            'diasParaDoacao' => self::DIAS_PARA_DOACAO,
+            'prazoPadrao' => self::PRAZO_PADRAO_MESES,
         ]);
     }
 
-    /** Doado é um estado final: encerra também as reivindicações ainda pendentes. */
+    /** Doado/Descartado é um estado final: encerra também as reivindicações ainda pendentes. */
     public function marcarDoado(Item $item, ReivindicacaoService $reivindicacoes)
     {
-        $doado = DB::transaction(function () use ($item, $reivindicacoes) {
+        $dias = 0;
+        $doado = DB::transaction(function () use ($item, $reivindicacoes, &$dias) {
             $item = Item::whereKey($item->id)->lockForUpdate()->firstOrFail();
 
             if ($item->status !== StatusItem::ENCONTRADO) {
                 return false;
             }
 
+            $dias = $item->itemEncontrado?->diasEmCustodia() ?? max(0, (int) $item->data_ocorrencia->diffInDays(now()));
+
             $item->update(['status' => StatusItem::DOADO]);
-            $item->registrarHistorico('mudanca_status', 'Item doado após '.self::DIAS_PARA_DOACAO.' dias sem reclamação');
+            $item->registrarHistorico('mudanca_status', 'Item doado/descartado após '.self::dias($dias).' sob custódia');
             $reivindicacoes->encerrarPendentes($item);
 
             return true;
         });
 
         if (! $doado) {
-            return back()->withErrors(['item' => 'Só é possível doar itens com status Encontrado.']);
+            return back()->withErrors(['item' => 'Só é possível doar/descartar itens com status Encontrado.']);
         }
 
-        return redirect()->route('itens.show', $item)->with('sucesso', "Item \"{$item->nome}\" marcado como doado.");
+        // Item cadastrado por um aluno: avisa o aluno e seus responsáveis.
+        $autor = $item->usuario;
+        if ($autor?->isAluno()) {
+            Avisos::aluno(
+                $autor,
+                'Item doado/descartado',
+                "O item \"{$item->nome}\", que você cadastrou como perdido, foi doado/descartado após ".self::dias($dias)." sob custódia.",
+                "O item \"{$item->nome}\", cadastrado como perdido por {$autor->nome}, foi doado/descartado após ".self::dias($dias)." sob custódia.",
+                route('itens.show', $item),
+            );
+        }
+
+        return redirect()->route('itens.show', $item)->with('sucesso', "Item \"{$item->nome}\" doado/descartado após ".self::dias($dias)." sob custódia.");
     }
 
     /**

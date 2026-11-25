@@ -91,7 +91,7 @@ class Item extends Model
     {
         $query
             ->when($filtros['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
-            ->when($filtros['local'] ?? null, fn (Builder $q, $local) => $q->where('local', $local))
+            ->when($filtros['local_guarda'] ?? null, fn (Builder $q, $guarda) => $q->whereHas('itemEncontrado', fn (Builder $i) => $i->where('local_guarda', $guarda)))
             ->when($filtros['data'] ?? null, fn (Builder $q, $data) => $q->whereDate('data_ocorrencia', '>=', $data));
 
         $texto = trim((string) ($filtros['descricao'] ?? ''));

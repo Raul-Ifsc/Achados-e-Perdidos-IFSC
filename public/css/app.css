@@ -253,6 +253,12 @@ body {
 }
 .item-row.mine:hover { background: #F4FAF6; }
 
+/* Linha inteira clicável (o link se estende por cima da linha; botões ficam acima dele) */
+.item-row--link { cursor: pointer; }
+.item-link { color: inherit; text-decoration: none; }
+.item-link::after { content: ""; position: absolute; inset: 0; }
+.item-row--link .item-right { position: relative; z-index: 1; }
+
 .item-thumb {
   width: 48px; height: 48px; border-radius: var(--r);
   background: var(--bg); border: 1px solid var(--border);
@@ -327,7 +333,7 @@ label {
 }
 label .required { color: var(--red); margin-left: 2px; }
 
-input[type=text], input[type=date], input[type=datetime-local], input[type=email],
+input[type=text], input[type=date], input[type=datetime-local], input[type=email], input[type=password],
 select, textarea {
   width: 100%; padding: 8px 10px; font-size: 13.5px;
   border: 1px solid var(--border-md); border-radius: var(--r);
@@ -511,9 +517,6 @@ textarea { resize: vertical; min-height: 72px; }
   .layout-two { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
   .detail-grid { grid-template-columns: 1fr; }
-  .header__inner { padding: 0 12px; }
-  .nav-tab span { display: none; }
-  .user-name { display: none; }
 }
 
 /* ============================================================
@@ -611,3 +614,112 @@ body.modal-open { overflow: hidden; }
 .aviso__titulo { display: block; font-weight: 600; font-size: 13px; }
 .aviso__texto { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
 .aviso__data { display: block; font-size: 11px; color: var(--hint); margin-top: 4px; }
+
+/* ============================================================
+   Cadastro de item: escolha "Perdi / Encontrei", prazo e câmera
+   ============================================================ */
+.choice-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+  padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--border-md); border-radius: var(--r); background: var(--surface);
+  font-size: 14px; font-weight: 600; color: var(--text);
+  text-transform: none; letter-spacing: 0;
+  transition: border-color .15s, background .15s;
+}
+.choice input { width: 18px; height: 18px; accent-color: var(--green); flex-shrink: 0; }
+.choice:hover { border-color: var(--green); }
+.choice:has(input:checked) { border-color: var(--green); background: var(--green-light); color: #004D26; }
+
+.input-sufixo { display: flex; align-items: center; gap: 8px; }
+.input-sufixo input { flex: 1; min-width: 0; }
+.input-sufixo span { font-size: 13.5px; color: var(--muted); }
+input[type=number] {
+  width: 100%; padding: 8px 10px; font-size: 13.5px;
+  border: 1px solid var(--border-md); border-radius: var(--r);
+  font-family: var(--font); color: var(--text); background: var(--surface); outline: none;
+}
+
+.upload-box { display: flex; flex-direction: column; gap: 8px; }
+.btn-camera { display: none; justify-content: center; }
+
+/* ============================================================
+   MOBILE (celulares e tablets pequenos)
+   ============================================================ */
+@media (pointer: coarse), (max-width: 820px) {
+  .btn-camera { display: inline-flex; }
+}
+
+@media (max-width: 820px) {
+  body { font-size: 15px; }
+
+  /* Cabeçalho em duas linhas: logo + ações em cima, abas rolando embaixo */
+  .header { position: static; }
+  .header__inner { flex-wrap: wrap; height: auto; padding: 0 12px; }
+  .logo { border-right: none; padding: 8px 8px 8px 0; }
+  .header__right { margin-left: auto; gap: 8px; padding: 8px 0; }
+  .role-toggle, .header__divider, .user-name { display: none; }
+  .header__right .btn-sm { margin-left: 0 !important; }
+  .header__nav {
+    order: 3; width: 100%; margin-left: 0;
+    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    border-top: 1px solid rgba(255,255,255,.2);
+  }
+  .header__nav::-webkit-scrollbar { display: none; }
+  .nav-tab { height: 44px; padding: 0 14px; flex-shrink: 0; }
+
+  .page-header { padding: 0 12px; }
+  .page-header__inner { height: auto; min-height: 44px; padding: 6px 0; }
+  .container { padding: 14px 12px; }
+
+  /* Campos maiores (e fonte de 16px, para o iOS não dar zoom ao focar) */
+  input[type=text], input[type=date], input[type=datetime-local], input[type=email], input[type=password],
+  input[type=number], input[type=search], select, textarea,
+  .search-input, .filter-select, .filter-input {
+    font-size: 16px; padding: 10px 12px;
+  }
+  .btn { min-height: 40px; padding: 9px 14px; }
+  .btn-sm { min-height: 36px; }
+  .search-btn { padding: 0 16px; }
+
+  /* Listas: a linha quebra e os botões descem para uma segunda linha */
+  .item-row { flex-wrap: wrap; gap: 10px 12px; padding: 12px; }
+  .item-title { white-space: normal; flex-wrap: wrap; }
+  .item-row > .item-right, .item-row .item-right { flex-wrap: wrap; width: 100%; flex-shrink: 1; }
+  .item-row--link .item-right { width: auto; margin-left: auto; }
+
+  /* Página de detalhes */
+  .action-bar .btn { flex: 1 1 calc(50% - 8px); justify-content: center; text-align: center; white-space: normal; }
+  .detail-carousel { height: 220px; }
+  .claim-row { flex-wrap: wrap; }
+  .claim-info { min-width: 0; flex-basis: calc(100% - 50px); }
+  .claim-actions { width: 100%; justify-content: flex-end; }
+
+  /* Pop-ups ocupam quase a tela inteira */
+  .modal-overlay { padding: 10px; align-items: flex-end; }
+  .modal { max-height: 92vh; max-height: 92dvh; }
+  .modal__body { padding: 14px; }
+  .modal__head, .modal__footer { padding: 12px 14px; }
+  .modal__footer { flex-wrap: wrap; }
+  .modal__footer .btn { flex: 1 1 auto; justify-content: center; }
+  .modal__footer .modal__info { flex-basis: 100%; }
+  .picker-search { padding: 10px 14px; }
+  .picker-row { padding: 12px 14px; }
+
+  /* Formulários */
+  .choice-group { grid-template-columns: 1fr; }
+  .form-actions { flex-direction: column-reverse; }
+  .form-actions .btn { width: 100%; justify-content: center; }
+  .panel__head { flex-wrap: wrap; gap: 8px; }
+  .panel__body { padding: 14px; }
+  .pagination { justify-content: center; }
+  .pagination__list { flex-wrap: wrap; justify-content: center; }
+  .login-links { flex-wrap: wrap; gap: 8px; }
+}
+
+@media (max-width: 420px) {
+  .logo__text small { display: none; }
+  .logo__text strong { font-size: 12.5px; }
+  .item-thumb { width: 42px; height: 42px; }
+  .action-bar .btn { flex-basis: 100%; }
+}

@@ -67,6 +67,7 @@ Route::middleware('auth')->group(function () {
             ->name('reivindicacoes.aprovar');
         Route::patch('reivindicacoes/{reivindicacao}/recusar', [ReivindicacaoController::class, 'recusar'])
             ->name('reivindicacoes.recusar');
+        Route::post('itens/{item}/encontrado', [ItemController::class, 'marcarEncontrado'])->name('itens.encontrado');
         Route::post('itens/{item}/devolver', [ItemController::class, 'devolver'])->name('itens.devolver');
         Route::post('itens/{item}/marcar-doado', [ItemController::class, 'marcarDoado'])->name('itens.marcar-doado');
 

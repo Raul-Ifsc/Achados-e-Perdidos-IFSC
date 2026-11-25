@@ -8,8 +8,8 @@
 <div class="info-note" style="margin-bottom:14px">
   <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
   <span>
-    Itens com status <strong>Encontrado</strong>, ordenados pelos que estão em custódia há mais tempo.
-    A partir de {{ $diasParaDoacao }} dias sem reivindicação aprovada, já podem ser doados.
+    Itens com status <strong>Encontrado</strong>, ordenados pelos que estão mais perto do fim do prazo.
+    Cada item tem o prazo definido no cadastro (padrão: {{ $prazoPadrao }} meses). Passado o prazo sem reivindicação aprovada, já podem ser doados/descartados.
   </span>
 </div>
 
@@ -34,22 +34,22 @@
           <div class="item-meta">
             <span>{{ $item->itemEncontrado->local_guarda ?? $item->local ?? '—' }}</span>
             <span class="item-meta-sep">·</span>
-            <span>Achado em {{ $item->data_ocorrencia->format('d/m/Y') }}</span>
+            <span>Sob custódia desde {{ $item->inicio_custodia->format('d/m/Y') }}</span>
             <span class="item-meta-sep">·</span>
             <span>{{ $item->dias_em_custodia }} {{ $item->dias_em_custodia == 1 ? 'dia' : 'dias' }} em custódia</span>
           </div>
         </div>
         <div class="item-right">
           @if ($podeDoar)
-            <span class="badge badge-donated">Pode doar</span>
+            <span class="badge badge-donated">Pode doar/descartar</span>
           @else
             <span class="badge badge-lost">Faltam {{ $item->dias_restantes_doacao }} {{ $item->dias_restantes_doacao == 1 ? 'dia' : 'dias' }}</span>
           @endif
           <a class="btn btn-sm" href="{{ route('itens.show', $item) }}">Detalhes</a>
           <form method="POST" action="{{ route('itens.marcar-doado', $item) }}"
-                onsubmit="return confirm('Marcar \'{{ $item->nome }}\' como doado?');" style="display:inline">
+                onsubmit="return confirm('Marcar \'{{ $item->nome }}\' como doado/descartado? Esta ação é definitiva.');" style="display:inline">
             @csrf
-            <button type="submit" class="btn btn-sm {{ $podeDoar ? 'btn-primary' : '' }}">Marcar como Doado</button>
+            <button type="submit" class="btn btn-sm {{ $podeDoar ? 'btn-primary' : '' }}">Doar/descartar</button>
           </form>
         </div>
       </div>

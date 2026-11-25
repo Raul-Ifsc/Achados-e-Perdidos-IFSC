@@ -7,10 +7,21 @@
 @section('conteudo')
 @php
   $ehServidor = auth()->user()->isServidor();
-  $minhaPendente = $item->reivindicacoes->first(fn ($r) => $r->aluno_id === auth()->id() && $r->status->value === 'pendente');
+  $ehResponsavel = auth()->user()->isResponsavel();
+  // Aluno reivindica por si; responsável, por um dos alunos vinculados a ele.
+  $idsRepresentados = $ehResponsavel ? $alunosVinculados->pluck('id') : collect([auth()->id()]);
+  $minhasPendentes = $item->reivindicacoes->filter(fn ($r) => $idsRepresentados->contains($r->aluno_id) && $r->status->value === 'pendente');
+  $alunosDisponiveis = $ehResponsavel
+      ? $alunosVinculados->reject(fn ($a) => $minhasPendentes->contains('aluno_id', $a->id))
+      : collect();
   $pendentes = $item->reivindicacoes->filter(fn ($r) => $r->status->value === 'pendente')->count();
   $encontrado = $item->status->value === 'encontrado';
-  $podeReivindicar = ! $ehServidor && $encontrado && ! $item->dono_id && ! $minhaPendente;
+  $perdido = $item->status->value === 'perdido';
+  $custodia = $encontrado ? $item->itemEncontrado : null;
+  $semDono = $encontrado && ! $item->dono_id;
+  $podeReivindicar = ! $ehServidor && $semDono
+      && ($ehResponsavel ? $alunosDisponiveis->isNotEmpty() : $minhasPendentes->isEmpty());
+  $donoRepresentado = $encontrado && $item->dono_id && $idsRepresentados->contains($item->dono_id) && ! $ehServidor;
 @endphp
 
 <div class="panel">
@@ -22,7 +33,7 @@
   </div>
   <div class="panel__body">
 
-    {{-- Ações: cada uma abre um pop-up (histórico, reivindicações, devolução, doação, "É meu") --}}
+    {{-- Ações: cada uma abre um pop-up (histórico, reivindicações, devolução, doação/descarte, "É meu") --}}
     <div class="action-bar">
       <button type="button" class="btn" data-modal-open="#modal-historico">
         Histórico de movimentação <span class="btn-count">{{ $item->historico->count() }}</span>
@@ -39,10 +50,12 @@
                   data-picker-multiple="false"
                   data-picker-form="#form-devolver"
                   data-picker-title="Quem retirou o item?"
-                  data-picker-confirm-label="Marcar como devolvido">
-            Marcar como devolvido
+                  data-picker-confirm-label="Devolver item">
+            Devolver item
           </button>
-          <button type="button" class="btn" data-modal-open="#modal-doar">Marcar como doado</button>
+          <button type="button" class="btn" data-modal-open="#modal-doar">Doar/descartar item</button>
+        @elseif ($perdido)
+          <button type="button" class="btn" data-modal-open="#modal-encontrado">Item encontrado</button>
         @endif
       @endif
 
@@ -51,10 +64,33 @@
       @endif
     </div>
 
-    @if (! $ehServidor && $minhaPendente)
-      <div class="info-note" style="margin-bottom:14px">
-        <span>Você registrou interesse neste item em {{ $minhaPendente->created_at->format('d/m/Y H:i') }}. Aguardando resposta da secretaria.</span>
-      </div>
+    @if (! $ehServidor)
+      @foreach ($minhasPendentes as $minhaPendente)
+        <div class="info-note" style="margin-bottom:14px">
+          <span>
+            @if ($ehResponsavel)
+              Você registrou interesse neste item em nome de {{ $minhaPendente->aluno->nome }} em {{ $minhaPendente->created_at->format('d/m/Y H:i') }}. Aguardando resposta da secretaria.
+            @else
+              Você registrou interesse neste item em {{ $minhaPendente->created_at->format('d/m/Y H:i') }}. Aguardando resposta da secretaria.
+            @endif
+          </span>
+        </div>
+      @endforeach
+
+      @if ($ehResponsavel && $semDono && $alunosVinculados->isEmpty())
+        <div class="info-note amber" style="margin-bottom:14px">
+          <span>Você não tem alunos vinculados à sua conta, por isso não pode reivindicar itens. Procure a secretaria.</span>
+        </div>
+      @endif
+
+      @if ($donoRepresentado)
+        <div class="info-note green" style="margin-bottom:14px">
+          <span>
+            Este item já está atribuído {{ $ehResponsavel ? 'a um aluno vinculado a você' : 'a você' }}.
+            @if ($item->itemEncontrado) Retire-o em: {{ $item->itemEncontrado->local_guarda }}. @endif
+          </span>
+        </div>
+      @endif
     @endif
 
     @if ($item->fotos->isNotEmpty())
@@ -89,7 +125,7 @@
       </div>
     @endif
 
-    <div class="detail-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="detail-grid">
       <div class="detail-field full" style="grid-column:1/-1">
         <div class="detail-field__label">Status Atual</div>
         <div class="detail-field__value"><span class="badge {{ $item->status->badgeClass() }}">{{ $item->status->label() }}</span></div>
@@ -104,6 +140,11 @@
       @if ($item->status->value === 'encontrado' && $item->itemEncontrado)
         <div class="detail-field"><div class="detail-field__label">Local de Guarda</div><div class="detail-field__value">{{ $item->itemEncontrado->local_guarda }}</div></div>
         <div class="detail-field"><div class="detail-field__label">Servidor Responsável</div><div class="detail-field__value">{{ $item->itemEncontrado->responsavel->nome }}</div></div>
+        @if (! $item->itemEncontrado->achadoNoCadastro())
+          <div class="detail-field"><div class="detail-field__label">Encontrado em</div><div class="detail-field__value">{{ $item->itemEncontrado->encontrado_em->format('d/m/Y H:i') }}</div></div>
+        @endif
+        @php $meses = $item->itemEncontrado->meses_para_doacao ?: 6; @endphp
+        <div class="detail-field"><div class="detail-field__label">Prazo para doação/descarte</div><div class="detail-field__value">{{ $meses }} {{ $meses === 1 ? 'mês' : 'meses' }} (até {{ $item->itemEncontrado->limiteDoacao()->format('d/m/Y') }})</div></div>
       @endif
 
       @if ($item->status->value === 'devolvido' && $item->dono)
@@ -205,17 +246,54 @@
     <form method="POST" action="{{ route('itens.marcar-doado', $item) }}" style="display:flex;flex-direction:column;min-height:0">
       @csrf
       <div class="modal__head">
-        <span class="modal__title" id="doar-titulo">Marcar como doado</span>
+        <span class="modal__title" id="doar-titulo">Doar/descartar item</span>
         <button type="button" class="modal__close" data-modal-close aria-label="Fechar">×</button>
       </div>
       <div class="modal__body">
         <div class="info-note amber">
-          <span>Doado é um status final: depois de confirmar, o item não poderá mais ser alterado e as reivindicações pendentes serão encerradas.</span>
+          <span>Esta ação é definitiva: depois de confirmar, o item não poderá mais ser alterado e as reivindicações pendentes serão encerradas.</span>
         </div>
       </div>
       <div class="modal__footer">
         <button type="button" class="btn" data-modal-close>Cancelar</button>
-        <button type="submit" class="btn btn-primary">Confirmar doação</button>
+        <button type="submit" class="btn btn-primary">Confirmar</button>
+      </div>
+    </form>
+  </div>
+</div>
+@endif
+
+@if ($ehServidor && $perdido)
+{{-- ============ Item encontrado (perdido -> sob custódia) ============ --}}
+<div class="modal-overlay" id="modal-encontrado" aria-hidden="true"
+     @if ($errors->has('meses_para_doacao')) data-abrir-ao-carregar @endif>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="encontrado-titulo">
+    <form method="POST" action="{{ route('itens.encontrado', $item) }}" style="display:flex;flex-direction:column;min-height:0">
+      @csrf
+      <div class="modal__head">
+        <span class="modal__title" id="encontrado-titulo">Item encontrado</span>
+        <button type="button" class="modal__close" data-modal-close aria-label="Fechar">×</button>
+      </div>
+      <div class="modal__body">
+        <div class="info-note" style="margin-bottom:12px">
+          <span>
+            O item ficará sob custódia da Coordenadoria Pedagógica.
+            @if ($item->usuario->isAluno()) O aluno que o cadastrou e seus responsáveis serão avisados, e o item passará a constar como dele. @endif
+          </span>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label for="meses_para_doacao">Prazo para doação/descarte <span class="required">*</span></label>
+          <div class="input-sufixo">
+            <input type="number" id="meses_para_doacao" name="meses_para_doacao" min="1" max="24" step="1" inputmode="numeric"
+                   value="{{ old('meses_para_doacao', 6) }}" required data-foco>
+            <span>meses</span>
+          </div>
+          <div class="field-hint">Passado esse prazo sem retirada, o item poderá ser doado ou descartado.</div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button type="button" class="btn" data-modal-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar</button>
       </div>
     </form>
   </div>
@@ -268,7 +346,7 @@
 @if ($podeReivindicar)
 {{-- ============ "É meu" (Aluno/Responsável) ============ --}}
 <div class="modal-overlay" id="modal-eumeu" aria-hidden="true" data-hash="reivindicar"
-     @if ($errors->has('justificativa')) data-abrir-ao-carregar @endif>
+     @if ($errors->has('justificativa') || $errors->has('aluno_id')) data-abrir-ao-carregar @endif>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eumeu-titulo">
     <form method="POST" action="{{ route('reivindicacoes.store', $item) }}" style="display:flex;flex-direction:column;min-height:0">
       @csrf
@@ -279,10 +357,22 @@
       <div class="modal__body">
         <div class="info-note" style="margin-bottom:12px">
           <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
-          <span>Para fins de segurança (antifraude), descreva um detalhe que apenas o dono real saberia. Seu nome ficará visível apenas para o servidor responsável.</span>
+          <span>Para fins de segurança (antifraude), descreva um detalhe que apenas o dono real saberia. {{ $ehResponsavel ? 'O nome do aluno' : 'Seu nome' }} ficará visível apenas para o servidor responsável.</span>
         </div>
+        @if ($ehResponsavel)
+          <div class="form-group">
+            <label for="aluno_id">Aluno <span class="required">*</span></label>
+            <select id="aluno_id" name="aluno_id" required>
+              <option value="">Selecione o aluno</option>
+              @foreach ($alunosDisponiveis as $aluno)
+                <option value="{{ $aluno->id }}" @selected(old('aluno_id') === $aluno->id)>{{ $aluno->nome }}@if ($aluno->matricula) ({{ $aluno->matricula }})@endif</option>
+              @endforeach
+            </select>
+            <div class="field-hint">A reivindicação será registrada em nome do aluno escolhido.</div>
+          </div>
+        @endif
         <div class="form-group" style="margin-bottom:0">
-          <label for="justificativa">Prove que o item é seu <span class="required">*</span></label>
+          <label for="justificativa">{{ $ehResponsavel ? 'Prove que o item é do aluno' : 'Prove que o item é seu' }} <span class="required">*</span></label>
           <textarea id="justificativa" name="justificativa" rows="4" data-foco placeholder="Ex.: tem um adesivo de panda na tampa, a capa é de couro marrom desgastado no canto..." required></textarea>
         </div>
       </div>
