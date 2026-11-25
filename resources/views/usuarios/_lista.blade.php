@@ -10,7 +10,7 @@
         <div class="picker-row__meta">
           {{ $usuario->email }}
           @if ($usuario->matricula) · Matrícula: {{ $usuario->matricula }} @endif
-          @if ($usuario->responsaveisVinculados->isNotEmpty())
+          @if (auth()->user()->isAdministrador() && $usuario->responsaveisVinculados->isNotEmpty())
             · Responsável: {{ $usuario->responsaveisVinculados->pluck('nome')->implode(', ') }}
           @endif
         </div>
@@ -51,7 +51,15 @@
           @endif
         </div>
       </div>
-      <span class="badge">{{ $usuario->tipo->label() }}</span>
+      <span class="badge">{{ $usuario->rotulo() }}</span>
+      @if ($usuario->isServidor() && ! $usuario->administrador)
+        <form method="POST" action="{{ route('usuarios.promover', $usuario) }}"
+              onsubmit="return confirm(@js('Promover '.$usuario->nome.' a servidor administrador? Ele(a) poderá ver todos os usuários, cadastrar responsáveis e promover outros servidores.'));">
+          @csrf
+          @method('PATCH')
+          <button type="submit" class="btn btn-sm">Promover a administrador</button>
+        </form>
+      @endif
       @if ($usuario->isResponsavel())
         <form id="form-vinculo-{{ $usuario->id }}" method="POST" action="{{ route('responsaveis.vincular', $usuario) }}" hidden>@csrf</form>
         <button type="button" class="btn btn-sm"

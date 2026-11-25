@@ -51,14 +51,14 @@ de verdade para se autocadastrar:
 
 | Perfil    | E-mail                | Senha     |
 |-----------|------------------------|-----------|
-| Servidor  | servidor@ifsc.edu.br  | senha123  |
+| Servidor administrador | servidor@ifsc.edu.br  | senha123  |
 
 **Alunos criam a própria conta** pela tela "Criar Conta" (link na tela de
 login), usando um e-mail institucional real (`usuario@aluno.ifsc.edu.br`)
 — o domínio é fixo pela própria estrutura do formulário (você só digita a
 parte antes do "@"), então não é possível cadastrar outro domínio por ali.
 
-**Responsáveis** são cadastrados só pelo Servidor, pelo botão
+**Responsáveis** são cadastrados só pelo Servidor administrador, pelo botão
 "Cadastrar Responsável" dentro da tela **Usuários** (não existe cadastro
 público de responsável). Os alunos vinculados são escolhidos num pop-up
 de pesquisa. O vínculo é com um ou mais Alunos já
@@ -77,10 +77,15 @@ mesma configuração de e-mail do `.env`).
 
 ### Telas de consulta
 
-- **Usuários** (menu, exclusivo do Servidor): lista todos os usuários do
+- **Usuários** (menu, exclusivo do Servidor administrador): lista todos os usuários do
   sistema, com filtro por perfil. Mostra matrícula/SIAPE/setor conforme o
   tipo, os vínculos de Responsável↔Aluno, e sinaliza quem ainda não
-  definiu a senha.
+  definiu a senha. Tem o botão **Promover a administrador** nas linhas de servidores comuns.
+- **Estatísticas** (menu, servidores): cartões com a situação atual (perdidos, encontrados, devolvidos,
+  doados/descartados), gráfico e tabela de movimentação por mês (6, 12 ou 24 meses), taxa de
+  devolução, tempo médio até a devolução, itens com prazo de doação vencido, reivindicações por
+  situação e locais com mais ocorrências. Calculado em `EstatisticasController` a partir das datas
+  de cada evento; o gráfico é feito só com HTML/CSS (sem biblioteca).
 - **Meus Alunos** (menu, exclusivo do Responsável): lista os alunos
   vinculados à própria conta, com a contagem de itens cadastrados e
   reivindicações de cada um.
@@ -166,7 +171,7 @@ app/
                     FotoController,
                     Auth/AuthenticatedSessionController, Auth/RegisteredUserController,
                     Auth/PasswordResetLinkController, Auth/NewPasswordController
-  Http/Middleware/  EnsureUserIsServidor (restringe ao perfil Servidor)
+  Http/Middleware/  EnsureUserIsServidor (qualquer servidor), EnsureUserIsAdministrador
                     EnsureUserIsResponsavel (restringe ao perfil Responsável)
   Mail/             E-mails de notificação (reivindicação recebida/decidida, etc.)
   Notifications/    RedefinirSenhaNotification (e-mail de redefinição de senha, em português)
@@ -195,23 +200,34 @@ UUID, como especificado no relatório.
 - **Aluno**: busca/filtra itens, vê detalhes, cadastra item **perdido** e registra
   reivindicação ("É meu") com justificativa. Cada aluno pode ter só uma
   reivindicação pendente por item; quem teve a reivindicação recusada pode tentar de novo.
+<<<<<<< HEAD
 - **Servidor**: faz o mesmo que o aluno e ainda cadastra itens **encontrados**, edita
+=======
+- **Servidor** (comum): só gerencia itens. Faz o mesmo que o aluno e ainda cadastra itens **encontrados**, edita
+>>>>>>> 6b6c3f0 (Outras alterações pedidas na orientação.)
   registros, aprova ou recusa reivindicações, marca o item como **doado/descartado** e como
   **devolvido** (escolhendo o aluno que o retirou).
+- **Servidor administrador**: tudo o que o servidor faz e mais: vê todos os usuários, cadastra e
+  gerencia responsáveis e promove servidores a administradores. É um servidor com a coluna
+  `usuarios.administrador` = true. Para criar o primeiro administrador ou tirar o acesso de
+  alguém: `php artisan servidor:administrador email@ifsc.edu.br [--remover]`. Os servidores
+  que já existiam na migration viram administradores, para ninguém perder acesso.
 - **Status**: perdido -> encontrado -> devolvido ou doado. Devolvido e Doado são finais:
   o item não pode mais ser alterado. Ao aprovar uma reivindicação, as demais pendentes
   são recusadas; ao devolver ou doar, as pendentes são encerradas.
 - **Validações**: matrícula com 12 dígitos e única; data da ocorrência não pode estar no
   futuro; no máximo 5 fotos por item.
 - **Motor de match**: ao digitar o nome do item no cadastro, `GET /itens/match` alerta
-  sobre itens semelhantes já cadastrados.
+  sobre itens semelhantes já cadastrados. Usa full text search do PostgreSQL (coluna
+  `itens.busca` + índice GIN, configuração `pt_unaccent`): ignora acentos, reconhece plural e
+  palavras parecidas, funciona com o nome ainda sendo digitado e ordena pelos mais parecidos.
 - **Histórico**: cada mudança gera um registro em `historico_itens`, exibido no pop-up da
   página de detalhes. Para aluno e responsável, os nomes de outras pessoas são omitidos.
 - **Notificações**: sino no cabeçalho com contador, usando o sistema de notificações do
   Laravel (tabela `notifications`) e também por e-mail. O responsável recebe os avisos dos
   alunos vinculados. Falha no envio de e-mail não desfaz a ação. Em desenvolvimento, use
   `MAIL_MAILER=log` para ler os e-mails em `storage/logs/laravel.log`.
-- **Responsáveis**: cadastrados pelo servidor, que também pode vincular alunos a um
+- **Responsáveis**: cadastrados pelo servidor administrador, que também pode vincular alunos a um
   responsável existente na tela **Usuários** ("Vincular aluno").
 
 ## Integração institucional (produção)

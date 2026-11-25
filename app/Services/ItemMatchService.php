@@ -5,15 +5,24 @@ namespace App\Services;
 use App\Models\Item;
 use App\Support\Busca;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Motor de match e similaridade citado no relatório técnico
  * (item 3.3.4 "Desafios e soluções adotadas"): evita cadastros
  * duplicados alertando o usuário quando um item de nome/descrição
  * semelhante já foi registrado no sistema.
+ *
+ * No PostgreSQL usa full text search (coluna "busca" dos itens, criada pela
+ * migration busca_full_text_em_itens): ignora acentos e maiúsculas, reconhece
+ * variações da palavra ("mochilas" x "mochila"), aceita o termo ainda sendo
+ * digitado ("mochi") e ordena pelos itens mais parecidos. Em outros bancos
+ * (ex.: SQLite de testes) cai para a busca simples por LIKE.
  */
 class ItemMatchService
 {
+    private const CAMPOS = ['id', 'nome', 'status', 'local', 'data_ocorrencia'];
+
     /**
      * Retorna itens potencialmente correspondentes a um texto digitado
      * no formulário de cadastro (GET /itens/match).
@@ -26,6 +35,48 @@ class ItemMatchService
             return collect();
         }
 
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            return $this->buscarPorFullText($texto, $limite);
+        }
+
+        return $this->buscarPorLike($texto, $limite);
+    }
+
+    /** Full text search: primeiro exige todas as palavras; se nada casar, aceita qualquer uma. */
+    private function buscarPorFullText(string $texto, int $limite): Collection
+    {
+        // Só letras e números entram na consulta, então o texto digitado nunca
+        // vira operador do tsquery (& | ! : etc.). Palavras de 1 letra não ajudam.
+        preg_match_all('/[\p{L}\p{N}]{2,}/u', $texto, $achadas);
+        $palavras = array_values(array_unique(array_map('mb_strtolower', $achadas[0])));
+
+        if ($palavras === []) {
+            return collect();
+        }
+
+        // ":*" casa também o começo da palavra, para funcionar enquanto a pessoa digita.
+        $termos = array_map(fn (string $p) => $p.':*', $palavras);
+
+        foreach ([implode(' & ', $termos), implode(' | ', $termos)] as $consulta) {
+            $itens = Item::query()
+                ->select(self::CAMPOS)
+                ->whereRaw("busca @@ to_tsquery('public.pt_unaccent'::regconfig, ?)", [$consulta])
+                ->orderByRaw("ts_rank(busca, to_tsquery('public.pt_unaccent'::regconfig, ?)) desc", [$consulta])
+                ->latest('data_ocorrencia')
+                ->limit($limite)
+                ->get();
+
+            if ($itens->isNotEmpty() || count($termos) === 1) {
+                return $itens;
+            }
+        }
+
+        return collect();
+    }
+
+    /** Alternativa sem full text (bancos que não são PostgreSQL). */
+    private function buscarPorLike(string $texto, int $limite): Collection
+    {
         $termo = Busca::escapar($texto);
 
         $casaNoNome = function ($query) use ($termo) {
@@ -38,8 +89,7 @@ class ItemMatchService
         $porNome = Item::query()->where($casaNoNome);
 
         if ($porNome->clone()->exists()) {
-            return $porNome->latest('data_ocorrencia')->limit($limite)
-                ->get(['id', 'nome', 'status', 'local', 'data_ocorrencia']);
+            return $porNome->latest('data_ocorrencia')->limit($limite)->get(self::CAMPOS);
         }
 
         return Item::query()
@@ -50,6 +100,6 @@ class ItemMatchService
             })
             ->latest('data_ocorrencia')
             ->limit($limite)
-            ->get(['id', 'nome', 'status', 'local', 'data_ocorrencia']);
+            ->get(self::CAMPOS);
     }
 }

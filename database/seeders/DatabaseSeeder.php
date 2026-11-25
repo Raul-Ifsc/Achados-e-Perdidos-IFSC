@@ -19,11 +19,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::create([
+        // Servidor administrador: é quem promove os demais servidores e cadastra responsáveis.
+        User::forceCreate([
             'nome' => 'Servidor',
             'email' => 'servidor@ifsc.edu.br',
             'password' => Hash::make('senha123'),
             'tipo' => TipoUsuario::SERVIDOR,
+            'administrador' => true,
         ]);
     }
 }

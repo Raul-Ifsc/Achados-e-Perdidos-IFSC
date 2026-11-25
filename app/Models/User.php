@@ -44,13 +44,30 @@ class User extends Authenticatable
         return [
             'tipo' => TipoUsuario::class,
             'email_verified_at' => 'datetime',
+            'administrador' => 'boolean',
             'password' => 'hashed',
         ];
     }
 
+    /** Qualquer servidor (comum ou administrador): gerencia os itens. */
     public function isServidor(): bool
     {
         return $this->tipo === TipoUsuario::SERVIDOR;
+    }
+
+    /**
+     * Servidor administrador: além de gerenciar itens, vê todos os usuários,
+     * cadastra/gerencia responsáveis e promove outros servidores.
+     */
+    public function isAdministrador(): bool
+    {
+        return $this->isServidor() && $this->administrador;
+    }
+
+    /** Nome do perfil para exibir na tela. */
+    public function rotulo(): string
+    {
+        return $this->isAdministrador() ? 'Servidor administrador' : $this->tipo->label();
     }
 
     public function isAluno(): bool

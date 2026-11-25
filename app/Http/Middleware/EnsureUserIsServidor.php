@@ -7,9 +7,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Restringe uma rota ao perfil Servidor (cadastro de itens encontrados,
- * edição de registros, gerenciamento de reivindicações), conforme as
- * permissões descritas no relatório técnico e no protótipo de interface.
+ * Restringe uma rota a qualquer servidor (comum ou administrador): cadastro
+ * de itens, edição de registros e gerenciamento de reivindicações. O que é
+ * só do administrador usa o middleware "administrador".
  */
 class EnsureUserIsServidor
 {

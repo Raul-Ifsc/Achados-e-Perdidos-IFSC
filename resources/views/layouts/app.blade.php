@@ -33,14 +33,20 @@
         <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
         <span>Cadastrar Item</span>
       </a>
-      @if (auth()->user()->isServidor())
+      @if (auth()->user()->isAdministrador())
       <a class="nav-tab {{ request()->routeIs('usuarios.*') || request()->routeIs('responsaveis.create') || request()->routeIs('responsaveis.store') ? 'active' : '' }}" href="{{ route('usuarios.index') }}">
         <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="7" r="4"/><path d="M17 11a4 4 0 1 0 0-8"/><path d="M1 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
         <span>Usuários</span>
       </a>
+      @endif
+      @if (auth()->user()->isServidor())
       <a class="nav-tab {{ request()->routeIs('itens.proximos-doacao') ? 'active' : '' }}" href="{{ route('itens.proximos-doacao') }}">
         <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
         <span>Próximos da Doação</span>
+      </a>
+      <a class="nav-tab {{ request()->routeIs('estatisticas') ? 'active' : '' }}" href="{{ route('estatisticas') }}">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+        <span>Estatísticas</span>
       </a>
       @endif
       @if (auth()->user()->isResponsavel())
@@ -61,7 +67,7 @@
         @if ($naoLidas > 0)<span class="btn-count alert">{{ $naoLidas }}</span>@endif
       </button>
       <span class="role-toggle" title="Perfil autenticado via credenciais institucionais">
-        <span class="role-btn active">{{ auth()->user()->tipo->label() }}</span>
+        <span class="role-btn active">{{ auth()->user()->rotulo() }}</span>
       </span>
       <div class="header__divider"></div>
       <span class="user-info" title="{{ auth()->user()->email }}">
@@ -153,7 +159,7 @@
 </div>
 
 @if (auth()->user()->isServidor())
-{{-- Pop-up de pesquisa de alunos, reaproveitado por "Cadastrar Responsável" e "Definir dono".
+{{-- Pop-up de pesquisa de alunos, reaproveitado por "Cadastrar Responsável" (administrador) e "Devolver item".
      O conteúdo da lista vem da própria tela Usuários (ver UsuarioController). --}}
 <div class="modal-overlay" id="modal-seletor" aria-hidden="true">
   <div class="modal modal--lg" role="dialog" aria-modal="true" aria-labelledby="seletor-titulo">

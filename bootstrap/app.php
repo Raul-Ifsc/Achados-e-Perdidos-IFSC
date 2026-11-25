@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsAdministrador;
 use App\Http\Middleware\EnsureUserIsResponsavel;
 use App\Http\Middleware\EnsureUserIsServidor;
 use Illuminate\Foundation\Application;
@@ -16,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->alias([
             'servidor' => EnsureUserIsServidor::class,
+            'administrador' => EnsureUserIsAdministrador::class,
             'responsavel' => EnsureUserIsResponsavel::class,
         ]);
     })

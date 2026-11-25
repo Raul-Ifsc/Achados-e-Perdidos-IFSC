@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\EstatisticasController;
 use App\Http\Controllers\FotoController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\NotificacaoController;
@@ -42,7 +43,7 @@ Route::middleware('auth')->group(function () {
         ->where('caminho', '.*')
         ->name('fotos.show');
 
-    // Cadastro (aluno cadastra perdido; servidor cadastra achado/devolvido/doado)
+    // Cadastro (aluno cadastra perdido; servidor cadastra perdido ou encontrado)
     Route::get('itens/criar', [ItemController::class, 'create'])->name('itens.create');
     Route::post('itens', [ItemController::class, 'store'])->name('itens.store');
 
@@ -50,6 +51,7 @@ Route::middleware('auth')->group(function () {
     // interpretado como um ID de item pela rota curinga abaixo.
     Route::middleware('servidor')->group(function () {
         Route::get('itens/proximos-doacao', [ItemController::class, 'proximosDoacao'])->name('itens.proximos-doacao');
+        Route::get('estatisticas', [EstatisticasController::class, 'index'])->name('estatisticas');
     });
 
     Route::get('itens/{item}', [ItemController::class, 'show'])->name('itens.show');
@@ -58,7 +60,7 @@ Route::middleware('auth')->group(function () {
     Route::post('itens/{item}/reivindicacoes', [ReivindicacaoController::class, 'store'])
         ->name('reivindicacoes.store');
 
-    // Exclusivo de servidores: editar, gerenciar reivindicações, custódia e responsáveis
+    // Servidores (comum e administrador): gerenciar os itens
     Route::middleware('servidor')->group(function () {
         Route::get('itens/{item}/editar', [ItemController::class, 'edit'])->name('itens.edit');
         Route::put('itens/{item}', [ItemController::class, 'update'])->name('itens.update');
@@ -71,11 +73,18 @@ Route::middleware('auth')->group(function () {
         Route::post('itens/{item}/devolver', [ItemController::class, 'devolver'])->name('itens.devolver');
         Route::post('itens/{item}/marcar-doado', [ItemController::class, 'marcarDoado'])->name('itens.marcar-doado');
 
+        // A lista de usuários é do administrador; o servidor comum só a usa em modo
+        // "seleção de alunos" (pop-up de devolver item) - ver UsuarioController.
+        Route::get('usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
+    });
+
+    // Exclusivo do servidor administrador: responsáveis e promoção de servidores
+    Route::middleware('administrador')->group(function () {
         Route::get('responsaveis/criar', [ResponsavelController::class, 'create'])->name('responsaveis.create');
         Route::post('responsaveis', [ResponsavelController::class, 'store'])->name('responsaveis.store');
         Route::post('responsaveis/{responsavel}/alunos', [ResponsavelController::class, 'vincular'])->name('responsaveis.vincular');
 
-        Route::get('usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
+        Route::patch('usuarios/{usuario}/promover', [UsuarioController::class, 'promover'])->name('usuarios.promover');
     });
 
     // Sino de notificações

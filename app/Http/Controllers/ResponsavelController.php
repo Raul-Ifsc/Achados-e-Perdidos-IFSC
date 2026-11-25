@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Cadastro de contas de Responsável, vinculadas a um ou mais Alunos.
- * Exclusivo do perfil Servidor (ver rota) - o próprio responsável não
+ * Exclusivo do servidor administrador (ver rota) - o próprio responsável não
  * se autocadastra. Diferente de Aluno/Servidor, o e-mail do Responsável
  * não precisa ser institucional (normalmente é alguém de fora do IFSC).
  * O servidor não define a senha: ao cadastrar, o sistema envia um link
