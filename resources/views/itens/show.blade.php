@@ -8,6 +8,7 @@
 @php
   $ehServidor = auth()->user()->isServidor();
   $ehResponsavel = auth()->user()->isResponsavel();
+  $ehAluno = auth()->user()->isAluno();
   // Aluno reivindica por si; responsável, por um dos alunos vinculados a ele.
   $idsRepresentados = $ehResponsavel ? $alunosVinculados->pluck('id') : collect([auth()->id()]);
   $minhasPendentes = $item->reivindicacoes->filter(fn ($r) => $idsRepresentados->contains($r->aluno_id) && $r->status->value === 'pendente');
@@ -143,6 +144,8 @@
         @if (! $item->itemEncontrado->achadoNoCadastro())
           <div class="detail-field"><div class="detail-field__label">Encontrado em</div><div class="detail-field__value">{{ $item->itemEncontrado->encontrado_em->format('d/m/Y H:i') }}</div></div>
         @endif
+        <div class="detail-field"><div class="detail-field__label">Dias em Custódia</div><div class="detail-field__value">{{ $item->itemEncontrado->diasEmCustodia() }} dias</div></div>
+        <div class="detail-field"><div class="detail-field__label">Dias Restantes para Doação</div><div class="detail-field__value">{{ max(0, (int) now()->diffInDays($item->itemEncontrado->limiteDoacao(), false)) }} dias</div></div>
         @php $meses = $item->itemEncontrado->meses_para_doacao ?: 6; @endphp
         <div class="detail-field"><div class="detail-field__label">Prazo para doação/descarte</div><div class="detail-field__value">{{ $meses }} {{ $meses === 1 ? 'mês' : 'meses' }} (até {{ $item->itemEncontrado->limiteDoacao()->format('d/m/Y') }})</div></div>
       @endif
@@ -155,12 +158,31 @@
       @endif
 
       <div class="detail-field full" style="grid-column:1/-1">
-        <div class="detail-field__label">{{ auth()->user()->isServidor() ? 'Cadastrado por' : 'Responsável pelo Achado' }}</div>
+        <div class="detail-field__label">
+          @if (auth()->user()->isServidor())
+            Cadastrado por
+          @elseif ($item->status->value === 'perdido')
+            @if ($item->usuario_id === auth()->id())
+              Cadastrado por você
+            @else
+              Cadastrado por aluno
+            @endif
+          @else
+            Entregue por
+          @endif
+        </div>
         <div class="detail-field__value">
           @if (auth()->user()->isServidor())
             {{ $item->usuario->nome }} &lt;{{ $item->usuario->email }}&gt;
+          @elseif ($item->status->value === 'perdido')
+            @if ($item->usuario_id === auth()->id())
+              Você cadastrou este item como perdido
+            @else
+              Cadastrado por outro aluno
+            @endif
           @else
-            {{ $item->usuario->isAluno() ? 'Cadastrado por um Aluno' : 'Entregue na Portaria' }}
+            {{ $item->usuario->nome }} ({{ $item->usuario->tipo->label() }})
+            @if ($item->itemEncontrado) — {{ $item->itemEncontrado->local_guarda }} @endif
           @endif
         </div>
       </div>
@@ -359,6 +381,19 @@
           <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
           <span>Para fins de segurança (antifraude), descreva um detalhe que apenas o dono real saberia. {{ $ehResponsavel ? 'O nome do aluno' : 'Seu nome' }} ficará visível apenas para o servidor responsável.</span>
         </div>
+
+        {{-- Erros de validação dentro do modal --}}
+        @if ($errors->has('justificativa'))
+          <div class="info-note red" style="margin-bottom:12px;background:var(--red-light);border-color:#E8B0B3;border-left-color:var(--red);color:var(--red)">
+            <span>{{ $errors->first('justificativa') }}</span>
+          </div>
+        @endif
+        @if ($errors->has('aluno_id'))
+          <div class="info-note red" style="margin-bottom:12px;background:var(--red-light);border-color:#E8B0B3;border-left-color:var(--red);color:var(--red)">
+            <span>{{ $errors->first('aluno_id') }}</span>
+          </div>
+        @endif
+
         @if ($ehResponsavel)
           <div class="form-group">
             <label for="aluno_id">Aluno <span class="required">*</span></label>
@@ -373,7 +408,7 @@
         @endif
         <div class="form-group" style="margin-bottom:0">
           <label for="justificativa">{{ $ehResponsavel ? 'Prove que o item é do aluno' : 'Prove que o item é seu' }} <span class="required">*</span></label>
-          <textarea id="justificativa" name="justificativa" rows="4" data-foco placeholder="Ex.: tem um adesivo de panda na tampa, a capa é de couro marrom desgastado no canto..." required></textarea>
+          <textarea id="justificativa" name="justificativa" rows="4" data-foco placeholder="Ex.: tem um adesivo de panda na tampa, a capa é de couro marrom desgastado no canto..." required minlength="10"></textarea>
         </div>
       </div>
       <div class="modal__footer">

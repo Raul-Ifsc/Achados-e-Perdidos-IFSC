@@ -723,6 +723,29 @@ input[type=number] {
   .item-thumb { width: 42px; height: 42px; }
   .action-bar .btn { flex-basis: 100%; }
 }
+
+/* ============================================================
+   LOADING STATES
+   ============================================================ */
+.btn--loading { position: relative; color: transparent !important; pointer-events: none; min-width: 100px; min-height: 38px; }
+.btn--loading .spinner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.picker-loading { padding: 28px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* Modal loading overlay (para ações dentro do modal) */
+.modal-overlay .modal--loading::after {
+  content: ''; position: absolute; inset: 0;
+  background: rgba(255,255,255,0.8);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10;
+}
+.modal-overlay .modal--loading::before {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 32px; height: 32px; margin: -16px 0 0 -16px;
+  border: 3px solid var(--green-light); border-top-color: var(--green);
+  border-radius: 50%; animation: spin 0.8s linear infinite;
+  z-index: 11;
+}
 <<<<<<< HEAD
 =======
 

@@ -100,66 +100,82 @@ class TesteValidacaoSeeder extends Seeder
         ];
 
         // --- PERDIDO (cadastrado pelo aluno) ---
-        $itemPerdido = Item::create([
-            'nome' => 'Notebook Dell Inspiron 15 preto',
-            'descricao' => 'Notebook Dell Inspiron 15, cor preta, adesivo do IFSC na tampa. Perdi durante a aula de Programação Web.',
-            'status' => StatusItem::PERDIDO,
-            'data_ocorrencia' => Carbon::now()->subDays(2)->setTime(14, 30),
-            'local' => 'Sala de Aula',
-            'usuario_id' => $aluno->id,
-            'dono_id' => null,
-        ]);
-        $itemPerdido->registrarHistorico('cadastro', "Item cadastrado por {$aluno->nome} (aluno)");
+        $itemPerdido = Item::firstOrCreate(
+            ['nome' => 'Notebook Dell Inspiron 15 preto', 'status' => StatusItem::PERDIDO, 'usuario_id' => $aluno->id],
+            [
+                'descricao' => 'Notebook Dell Inspiron 15, cor preta, adesivo do IFSC na tampa. Perdi durante a aula de Programação Web.',
+                'data_ocorrencia' => Carbon::now()->subDays(2)->setTime(14, 30),
+                'local' => 'Sala de Aula',
+                'dono_id' => null,
+            ]
+        );
+        if ($itemPerdido->wasRecentlyCreated) {
+            $itemPerdido->registrarHistorico('cadastro', "Item cadastrado por {$aluno->nome} (aluno)");
+        }
 
         // --- ENCONTRADO (cadastrado pelo servidor comum) ---
-        $itemEncontrado = Item::create([
-            'nome' => 'Celular Samsung Galaxy A54 azul',
-            'descricao' => 'Celular Samsung Galaxy A54 azul, capa transparente com risquinhos. Entregue na Assistência de Alunos por outro estudante.',
-            'status' => StatusItem::ENCONTRADO,
-            'data_ocorrencia' => Carbon::now()->subDays(5)->setTime(10, 15),
-            'local' => 'Corredor',
-            'usuario_id' => $servidor->id,
-            'dono_id' => null,
-        ]);
-        $itemEncontrado->registrarHistorico('cadastro', "Item cadastrado por {$servidor->nome} (servidor)");
-
-        ItemEncontrado::create([
-            'item_id' => $itemEncontrado->id,
-            'local_guarda' => 'Coordenadoria Pedagógica',
-            'responsavel_id' => $servidor->id,
-            'meses_para_doacao' => 6,
-            'encontrado_em' => Carbon::now()->subDays(4)->setTime(11, 0),
-        ]);
-        $itemEncontrado->registrarHistorico(
-            'status_encontrado',
-            'Item encontrado - em custódia na Coordenadoria Pedagógica (prazo para doação/descarte: 6 meses)'
+        // IMPORTANTE: em itens cadastrados JÁ como encontrado:
+        // - data_ocorrencia = encontrado_em = data/hora do ACHADO
+        // - local = local onde foi ACHADO (Corredor)
+        // - local_guarda = onde fica guardado (Coordenadoria Pedagógica)
+        // - responsavel = quem cadastrou (Servidor Comum)
+        $dataAchado = Carbon::now()->subDays(5)->setTime(11, 0);
+        $itemEncontrado = Item::firstOrCreate(
+            ['nome' => 'Celular Samsung Galaxy A54 azul', 'status' => StatusItem::ENCONTRADO, 'usuario_id' => $servidor->id],
+            [
+                'descricao' => 'Celular Samsung Galaxy A54 azul, capa transparente com risquinhos. Encontrado no corredor e entregue na Coordenadoria Pedagógica.',
+                'data_ocorrencia' => $dataAchado,        // = data do achado
+                'local' => 'Corredor',                    // local onde foi ACHADO (perda)
+                'dono_id' => null,
+            ]
         );
+        if ($itemEncontrado->wasRecentlyCreated) {
+            $itemEncontrado->registrarHistorico('cadastro', "Item cadastrado por {$servidor->nome} (servidor)");
+
+            ItemEncontrado::firstOrCreate(
+                ['item_id' => $itemEncontrado->id],
+                [
+                    'local_guarda' => 'Coordenadoria Pedagógica',
+                    'responsavel_id' => $servidor->id,
+                    'meses_para_doacao' => 6,
+                    'encontrado_em' => $dataAchado,
+                ]
+            );
+            $itemEncontrado->registrarHistorico(
+                'status_encontrado',
+                'Item encontrado - em custódia na Coordenadoria Pedagógica (prazo para doação/descarte: 6 meses)'
+            );
+        }
 
         // --- DEVOLVIDO (cadastrado pelo aluno, devolvido pelo servidor) ---
-        $itemDevolvido = Item::create([
-            'nome' => 'Mochila Nike preta com chaveiro',
-            'descricao' => 'Mochila Nike preta, chaveiro de pompom rosa no zíper principal. Esqueci na biblioteca.',
-            'status' => StatusItem::DEVOLVIDO,
-            'data_ocorrencia' => Carbon::now()->subDays(10)->setTime(16, 45),
-            'local' => 'Biblioteca',
-            'usuario_id' => $aluno->id,
-            'dono_id' => $aluno->id,
-        ]);
-        $itemDevolvido->registrarHistorico('cadastro', "Item cadastrado por {$aluno->nome} (aluno)");
-        $itemDevolvido->registrarHistorico('devolucao', "Item devolvido a {$aluno->nome}");
+        $itemDevolvido = Item::firstOrCreate(
+            ['nome' => 'Mochila Nike preta com chaveiro', 'status' => StatusItem::DEVOLVIDO, 'usuario_id' => $aluno->id],
+            [
+                'descricao' => 'Mochila Nike preta, chaveiro de pompom rosa no zíper principal. Esqueci na biblioteca.',
+                'data_ocorrencia' => Carbon::now()->subDays(10)->setTime(16, 45),
+                'local' => 'Biblioteca',
+                'dono_id' => $aluno->id,
+            ]
+        );
+        if ($itemDevolvido->wasRecentlyCreated) {
+            $itemDevolvido->registrarHistorico('cadastro', "Item cadastrado por {$aluno->nome} (aluno)");
+            $itemDevolvido->registrarHistorico('devolucao', "Item devolvido a {$aluno->nome}");
+        }
 
         // --- DOADO (cadastrado pelo servidor, prazo expirado) ---
-        $itemDoado = Item::create([
-            'nome' => 'Guarda-chuva preto compacto',
-            'descricao' => 'Guarda-chuva preto compacto, sem identificação. Doado após prazo de custódia expirado sem reivindicação.',
-            'status' => StatusItem::DOADO,
-            'data_ocorrencia' => Carbon::now()->subDays(70)->setTime(9, 0),
-            'local' => 'Área Externa',
-            'usuario_id' => $servidor->id,
-            'dono_id' => null,
-        ]);
-        $itemDoado->registrarHistorico('cadastro', "Item cadastrado por {$servidor->nome} (servidor)");
-        $itemDoado->registrarHistorico('mudanca_status', 'Item doado/descartado após 30 dias sob custódia');
+        $itemDoado = Item::firstOrCreate(
+            ['nome' => 'Guarda-chuva preto compacto', 'status' => StatusItem::DOADO, 'usuario_id' => $servidor->id],
+            [
+                'descricao' => 'Guarda-chuva preto compacto, sem identificação. Doado após prazo de custódia expirado sem reivindicação.',
+                'data_ocorrencia' => Carbon::now()->subDays(70)->setTime(9, 0),
+                'local' => 'Área Externa',
+                'dono_id' => null,
+            ]
+        );
+        if ($itemDoado->wasRecentlyCreated) {
+            $itemDoado->registrarHistorico('cadastro', "Item cadastrado por {$servidor->nome} (servidor)");
+            $itemDoado->registrarHistorico('mudanca_status', 'Item doado/descartado após 30 dias sob custódia');
+        }
 
         $this->command?->info('  📦 4 itens criados (1 por status)');
 

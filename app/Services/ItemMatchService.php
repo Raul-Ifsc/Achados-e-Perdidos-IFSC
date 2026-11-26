@@ -45,9 +45,12 @@ class ItemMatchService
     /** Full text search: primeiro exige todas as palavras; se nada casar, aceita qualquer uma. */
     private function buscarPorFullText(string $texto, int $limite): Collection
     {
+        // Normaliza: hífens viram espaço, remove acentos (to_tsquery com pt_unaccent já faz isso)
+        $textoNormalizado = \App\Support\Busca::normalizar($texto);
+
         // Só letras e números entram na consulta, então o texto digitado nunca
         // vira operador do tsquery (& | ! : etc.). Palavras de 1 letra não ajudam.
-        preg_match_all('/[\p{L}\p{N}]{2,}/u', $texto, $achadas);
+        preg_match_all('/[\p{L}\p{N}]{2,}/u', $textoNormalizado, $achadas);
         $palavras = array_values(array_unique(array_map('mb_strtolower', $achadas[0])));
 
         if ($palavras === []) {

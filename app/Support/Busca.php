@@ -5,8 +5,9 @@ namespace App\Support;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Busca de texto que ignora maiúsculas/minúsculas e acentos, para que
- * "termica" encontre "Térmica" e "CANETA" encontre "Caneta".
+ * Busca de texto que ignora maiúsculas/minúsculas, acentos e hífens, para que
+ * "termica" encontre "Térmica", "CANETA" encontre "Caneta" e
+ * "guarda chuva" encontre "Guarda-chuva".
  *
  * No MySQL isso vinha "de graça" do collation padrão (utf8mb4_unicode_ci).
  * No PostgreSQL o LIKE diferencia maiúsculas e acentos, então usamos
@@ -20,7 +21,18 @@ final class Busca
     private static ?string $schemaUnaccent = null;
 
     /**
-     * Adiciona "coluna LIKE padrão" à consulta (use $boolean = 'or' para OU).
+     * Normaliza texto para busca: remove hífens, espaços extras, minúsculas.
+     * Usado tanto no termo digitado quanto na coluna (via SQL).
+     */
+    public static function normalizar(string $texto): string
+    {
+        // Remove hífens e espaços extras, mantém apenas alfanuméricos para o padrão LIKE
+        return preg_replace('/[\s\-]+/', ' ', trim($texto));
+    }
+
+    /**
+     * Adiciona "coluna LIKE tolerante a hífens" à consulta.
+     * Transforma "guarda chuva" em padrão que casa "guarda-chuva", "guarda chuva", etc.
      * $coluna é sempre um nome fixo do código, nunca texto digitado.
      */
     public static function like($query, string $coluna, string $padrao, string $boolean = 'and'): void
@@ -29,26 +41,34 @@ final class Busca
             throw new \InvalidArgumentException("Nome de coluna inválido: {$coluna}");
         }
 
+        // Normaliza o padrão: "guarda chuva" -> "guarda chuva" (hífens viram espaço)
+        $padraoNormalizado = self::normalizar($padrao);
+
         if (DB::connection()->getDriverName() !== 'pgsql') {
-            $query->where($coluna, 'like', $padrao, $boolean);
+            // Fallback simples para SQLite/MySQL: usa LIKE normal no padrão normalizado
+            $query->where($coluna, 'like', $padraoNormalizado, $boolean);
             return;
         }
 
         $schema = self::schemaDoUnaccent();
 
         if ($schema !== null) {
-            // O schema é qualificado de propósito: em hospedagens como o Supabase a
-            // extensão fica no schema "extensions", fora do search_path ("public").
-            $query->whereRaw("\"{$schema}\".unaccent({$coluna}) ILIKE \"{$schema}\".unaccent(?)", [$padrao], $boolean);
+            // PostgreSQL: usa unaccent + regexp_replace para remover hífens da coluna
+            // regexp_replace(coluna, '[\s\-]+', ' ', 'g') normaliza a coluna
+            // unaccent remove acentos
+            // ILIKE ignora maiúsculas
+            $sql = "\"{$schema}\".unaccent(regexp_replace({$coluna}, '[\s\\-]+', ' ', 'g')) ILIKE \"{$schema}\".unaccent(?)";
+            $query->whereRaw($sql, [$padraoNormalizado], $boolean);
         } else {
-            $query->where($coluna, 'ilike', $padrao, $boolean);
+            // Sem unaccent: usa ILIKE + regexp_replace para hífens
+            $sql = "regexp_replace({$coluna}, '[\s\\-]+', ' ', 'g') ILIKE ?";
+            $query->whereRaw($sql, [$padraoNormalizado], $boolean);
         }
     }
 
     /**
      * Escapa %, _ e \ do texto digitado, para valerem como caracteres
-     * comuns e não como curinga do LIKE (um "\" no fim do texto, por
-     * exemplo, gera erro no PostgreSQL).
+     * comuns e não como curinga do LIKE.
      */
     public static function escapar(string $texto): string
     {

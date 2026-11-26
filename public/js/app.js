@@ -6,6 +6,60 @@
   'use strict';
 
   /* ------------------------------------------------------------
+     0. LOADING STATES GLOBAIS
+     - Botões com data-loading mostram spinner e desabilitam
+     - Forms interceptados para loading no submit
+     - Links data-modal-open com loading no modal
+   ------------------------------------------------------------ */
+  function setButtonLoading(btn, loading) {
+    if (!btn) return;
+    if (loading) {
+      btn.dataset.originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.classList.add('btn--loading');
+      // Adiciona spinner mantendo o texto original (transparente) para preservar largura
+      btn.innerHTML = btn.dataset.originalHtml + '<svg class="spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-opacity="1"/></svg>';
+    } else {
+      btn.disabled = false;
+      btn.classList.remove('btn--loading');
+      if (btn.dataset.originalHtml) {
+        btn.innerHTML = btn.dataset.originalHtml;
+        delete btn.dataset.originalHtml;
+      }
+    }
+  }
+
+  // Intercepta submit de forms para loading no botão
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || form.dataset.noLoading) return;
+    var submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn && !submitBtn.disabled) {
+      setButtonLoading(submitBtn, true);
+      // Reabilita após 10s se não houve redirect (fallback)
+      setTimeout(function() { setButtonLoading(submitBtn, false); }, 10000);
+    }
+  });
+
+  // Intercepta clicks em botões data-loading (ex.: ações em modais)
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-loading]');
+    if (!btn) return;
+    setButtonLoading(btn, true);
+  });
+
+  // Loading ao abrir modal via link (fetch de conteúdo se necessário)
+  document.addEventListener('click', function (e) {
+    var abrir = e.target.closest('[data-modal-open]');
+    if (!abrir) return;
+    var overlay = document.querySelector(abrir.getAttribute('data-modal-open'));
+    if (overlay && !overlay.classList.contains('open')) {
+      var firstBtn = overlay.querySelector('button[type="submit"], .btn-primary');
+      if (firstBtn) setButtonLoading(firstBtn, false); // garante limpo ao abrir
+    }
+  });
+
+  /* ------------------------------------------------------------
      1. MODAIS (pop-ups) genéricos
      Abrir:  <button data-modal-open="#id-do-modal">
      Fechar: qualquer elemento com data-modal-close, clique no

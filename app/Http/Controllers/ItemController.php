@@ -40,7 +40,7 @@ class ItemController extends Controller
             'data' => ['nullable', 'date'],
         ]);
 
-        $filtros = $request->only(['descricao', 'status', 'local_guarda', 'data']);
+        $filtros = $request->only(['descricao', 'status', 'local_perda', 'data']);
 
         $itens = Item::query()
             ->with(['itemEncontrado', 'usuario', 'fotos'])
@@ -48,10 +48,6 @@ class ItemController extends Controller
             ->orderByDesc('data_ocorrencia')
             ->paginate(10)
             ->withQueryString();
-
-        // Locais de guarda para o filtro: o atual mais os que já constam em itens antigos.
-        $locaisGuarda = ItemEncontrado::query()->distinct()->pluck('local_guarda')
-            ->push(self::LOCAL_GUARDA)->unique()->sort()->values()->all();
 
         $meusItens = auth()->user()
             ->itensCadastrados()
@@ -63,7 +59,7 @@ class ItemController extends Controller
         return view('itens.busca', [
             'itens' => $itens,
             'filtros' => $filtros,
-            'locaisGuarda' => $locaisGuarda,
+            'locais' => self::LOCAIS,
             'meusItens' => $meusItens,
             'statusOpcoes' => StatusItem::cases(),
         ]);

@@ -93,13 +93,13 @@
             <input type="text" id="nome" name="nome" value="{{ old('nome', $item->nome ?? '') }}" placeholder="Ex.: Celular preto, Caderno azul..." required>
             <div class="match-alert" id="match-alert">
               Encontramos <strong id="match-count">0</strong> item(ns) parecido(s) registrado(s) recentemente.
-              <a href="{{ route('itens.index') }}">Deseja vê-los antes de cadastrar?</a>
+              <a href="{{ route('itens.index') }}" id="match-link">Deseja vê-los antes de cadastrar?</a>
             </div>
           </div>
 
           <div class="form-group">
             <label for="descricao">Descrição do Objeto <span class="required">*</span></label>
-            <textarea id="descricao" name="descricao" placeholder="Descreva características do objeto: cor, tamanho, marca, detalhes identificadores...">{{ old('descricao', $item->descricao ?? '') }}</textarea>
+            <textarea id="descricao" name="descricao" placeholder="Descreva características do objeto: cor, tamanho, marca, detalhes identificadores..." required minlength="10">{{ old('descricao', $item->descricao ?? '') }}</textarea>
           </div>
 
           <div class="form-row">
@@ -205,6 +205,7 @@
   var nomeInput = document.getElementById('nome');
   var alertBox  = document.getElementById('match-alert');
   var countEl   = document.getElementById('match-count');
+  var matchLink = document.getElementById('match-link');
   var timer;
   nomeInput.addEventListener('input', function(){
     clearTimeout(timer);
@@ -217,6 +218,9 @@
           if (data.total > 0) {
             countEl.textContent = data.total;
             alertBox.style.display = 'block';
+            if (matchLink) {
+              matchLink.href = '{{ route('itens.index') }}?descricao=' + encodeURIComponent(valor);
+            }
           } else {
             alertBox.style.display = 'none';
           }

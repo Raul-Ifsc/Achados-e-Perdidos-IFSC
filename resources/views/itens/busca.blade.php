@@ -12,7 +12,7 @@
       <div class="panel__body">
         <form method="GET" action="{{ route('itens.index') }}">
           <div class="search-group">
-            <input class="search-input" type="text" name="descricao" value="{{ $filtros['descricao'] ?? '' }}" placeholder="Descreva o item...">
+            <input class="search-input" type="text" name="descricao" value="{{ $filtros['descricao'] ?? '' }}" placeholder="Descreva o item..." onkeydown="if(event.key==='Enter'){event.preventDefault();this.form.submit()}">
             <button class="search-btn" type="submit">Buscar</button>
           </div>
 
@@ -24,11 +24,11 @@
             @endforeach
           </select>
 
-          <div class="filter-label">Local de Guarda</div>
-          <select class="filter-select" name="local_guarda" onchange="this.form.submit()">
+          <div class="filter-label">Local da Perda</div>
+          <select class="filter-select" name="local_perda" onchange="this.form.submit()">
             <option value="">Todos os locais</option>
-            @foreach ($locaisGuarda as $guarda)
-              <option value="{{ $guarda }}" @selected(($filtros['local_guarda'] ?? '') === $guarda)>{{ $guarda }}</option>
+            @foreach ($locais as $local)
+              <option value="{{ $local }}" @selected(($filtros['local_perda'] ?? '') === $local)>{{ $local }}</option>
             @endforeach
           </select>
 
