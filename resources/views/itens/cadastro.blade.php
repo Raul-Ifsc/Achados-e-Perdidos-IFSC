@@ -243,60 +243,219 @@
     aplicarSituacao();
   }
 
-  // Fotos: miniaturas das fotos escolhidas (galeria e câmera) antes de salvar.
+  // ===== FOTOS: galeria + câmera (compatível Safari/iOS) =====
   var MAX_FOTOS = 5;
+  var MAX_LADO = 1600;           // redimensiona se maior
+  var QUALIDADE = 0.8;           // JPEG quality
   var fotosInput = document.getElementById('fotos-input');
-  if (fotosInput) {
-    var preview = document.getElementById('fotos-preview');
-    var areaText = document.getElementById('upload-area-text');
+  var cameraInput = document.getElementById('camera-input');
+  var btnCamera = document.getElementById('btn-camera');
+  var preview = document.getElementById('fotos-preview');
+  var areaText = document.getElementById('upload-area-text');
+  var form = fotosInput ? fotosInput.closest('form') : null;
 
-    function renderizarFotos() {
-      preview.innerHTML = '';
-      var arquivos = Array.prototype.slice.call(fotosInput.files);
-      if (arquivos.length === 0) {
-        areaText.textContent = 'Clique para selecionar fotos ou arraste aqui';
-        return;
+  // Array de fotos da câmera: cada item = { blob: Blob, name: string, dataUrl: string }
+  var cameraPhotos = [];
+
+  function renderizarPrevia() {
+    preview.innerHTML = '';
+    var total = 0;
+
+    // Fotos da galeria (input files)
+    if (fotosInput && fotosInput.files.length) {
+      Array.prototype.forEach.call(fotosInput.files, function(f){
+        addPreviewItem(f, f.name, 'galeria');
+        total++;
+      });
+    }
+    // Fotos da câmera (array interno)
+    cameraPhotos.forEach(function(item){
+      addPreviewItem(item.blob, item.name, 'camera');
+      total++;
+    });
+
+    if (total === 0) {
+      areaText.textContent = 'Clique para selecionar fotos ou arraste aqui';
+    } else {
+      areaText.textContent = total + ' foto(s) - clique para trocar';
+    }
+  }
+
+  function addPreviewItem(blobOrFile, name, source) {
+    var url = URL.createObjectURL(blobOrFile);
+    var wrapper = document.createElement('div');
+    wrapper.style.position = 'relative';
+    wrapper.style.display = 'inline-block';
+    var img = document.createElement('img');
+    img.src = url;
+    img.alt = name;
+    img.title = name + (source === 'camera' ? ' (câmera)' : '');
+    img.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border)';
+    // Botão remover
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '×';
+    btn.style.cssText = 'position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid var(--border);font-size:14px;line-height:18px;cursor:pointer;color:#c00';
+    btn.onclick = function(e){
+      e.stopPropagation();
+      if (source === 'camera') {
+        cameraPhotos = cameraPhotos.filter(function(p){ return p.blob !== blobOrFile; });
+      } else if (fotosInput) {
+        // Remove do input de arquivos recriando FileList sem o item
+        var dt = new DataTransfer();
+        Array.prototype.forEach.call(fotosInput.files, function(f){
+          if (f !== blobOrFile) dt.items.add(f);
+        });
+        fotosInput.files = dt.files;
       }
-      areaText.textContent = arquivos.length + ' foto(s) selecionada(s) - clique para trocar';
-      arquivos.forEach(function(arquivo){
-        var reader = new FileReader();
-        reader.onload = function(ev){
-          var img = document.createElement('img');
-          img.src = ev.target.result;
-          img.alt = arquivo.name;
-          img.title = arquivo.name;
-          img.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--border)';
-          preview.appendChild(img);
-        };
-        reader.readAsDataURL(arquivo);
-      });
-    }
-    fotosInput.addEventListener('change', renderizarFotos);
+      URL.revokeObjectURL(url);
+      renderizarPrevia();
+    };
+    wrapper.appendChild(img);
+    wrapper.appendChild(btn);
+    preview.appendChild(wrapper);
+  }
 
-    // Botão "Tirar foto" (celular): abre a câmera e junta a foto às já escolhidas.
-    var btnCamera = document.getElementById('btn-camera');
-    var cameraInput = document.getElementById('camera-input');
-    if (btnCamera && cameraInput) {
-      btnCamera.addEventListener('click', function(){ cameraInput.click(); });
-      cameraInput.addEventListener('change', function(){
-        if (!cameraInput.files.length) return;
-        try {
-          var dt = new DataTransfer();
-          Array.prototype.forEach.call(fotosInput.files, function(f){ dt.items.add(f); });
-          Array.prototype.forEach.call(cameraInput.files, function(f){ dt.items.add(f); });
-          if (dt.files.length > MAX_FOTOS) {
-            alert('Envie no máximo ' + MAX_FOTOS + ' fotos por item.');
-          } else {
-            fotosInput.files = dt.files;
-            renderizarFotos();
-          }
-        } catch (e) {
-          alert('Não foi possível anexar a foto da câmera neste navegador. Use "Clique para selecionar fotos".');
+  // Galeria: input change
+  if (fotosInput) {
+    fotosInput.addEventListener('change', renderizarPrevia);
+  }
+
+  // Câmera: botão abre input hidden
+  if (btnCamera && cameraInput) {
+    btnCamera.addEventListener('click', function(){ cameraInput.click(); });
+    cameraInput.addEventListener('change', function(){
+      if (!cameraInput.files.length) return;
+      var file = cameraInput.files[0];
+      comprimirEAdicionar(file);
+      cameraInput.value = ''; // permite tirar a mesma foto de novo se quiser
+    });
+  }
+
+  // Compressão via Canvas (funciona em todo navegador moderno, inclusive Safari/iOS)
+  function comprimirEAdicionar(file) {
+    if (!file.type.startsWith('image/')) return;
+    var img = new Image();
+    img.onload = function(){
+      var canvas = document.createElement('canvas');
+      var w = img.width, h = img.height;
+      if (w > MAX_LADO || h > MAX_LADO) {
+        var ratio = Math.min(MAX_LADO / w, MAX_LADO / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob(function(blob){
+        if (!blob) return;
+        var baseName = file.name.replace(/\.[^.]+$/, '') || 'camera';
+        var ext = '.jpg';
+        var name = baseName + '_' + Date.now() + ext;
+        if (cameraPhotos.length + (fotosInput ? fotosInput.files.length : 0) >= MAX_FOTOS) {
+          alert('Envie no máximo ' + MAX_FOTOS + ' fotos por item.');
+          return;
         }
-        cameraInput.value = '';
+        cameraPhotos.push({ blob: blob, name: name, dataUrl: URL.createObjectURL(blob) });
+        renderizarPrevia();
+      }, 'image/jpeg', QUALIDADE);
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+  }
+
+  // No submit do formulário: junta galeria + câmera num FormData único
+  if (form) {
+    form.addEventListener('submit', function(e){
+      // Se não há fotos da câmera, deixa o submit nativo seguir normal
+      if (cameraPhotos.length === 0) return;
+
+      e.preventDefault();
+      var fd = new FormData(form);
+
+      // Remove o campo 'fotos[]' original (galeria) do FormData
+      fd.delete('fotos[]');
+
+      // Adiciona arquivos da galeria
+      if (fotosInput && fotosInput.files.length) {
+        Array.prototype.forEach.call(fotosInput.files, function(f){
+          fd.append('fotos[]', f, f.name);
+        });
+      }
+      // Adiciona fotos da câmera (blobs comprimidos)
+      cameraPhotos.forEach(function(item){
+        fd.append('fotos[]', item.blob, item.name);
       });
-    }
+
+      // Envia via fetch
+      var submitBtn = form.querySelector('button[type="submit"]');
+      var originalText = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-opacity="1"/></svg> Salvando...';
+      }
+
+      fetch(form.action, {
+        method: form.method,
+        body: fd,
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        credentials: 'same-origin'
+      })
+      .then(function(r){
+        if (r.redirected) {
+          window.location.href = r.url;
+        } else if (r.ok) {
+          return r.json().then(function(data){
+            if (data.redirect) window.location.href = data.redirect;
+            else window.location.reload();
+          });
+        } else {
+          return r.json().then(function(err){ throw err; });
+        }
+      })
+      .catch(function(err){
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalText; }
+        var msg = (err && err.message) ? err.message : 'Erro ao salvar. Tente novamente.';
+        if (err && err.errors) {
+          var msgs = [];
+          for (var k in err.errors) { msgs.push(err.errors[k][0]); }
+          msg = msgs.join('\n');
+        }
+        alert(msg);
+      });
+    });
+  }
+
+  // Drag & drop na área de upload (apenas galeria)
+  var uploadArea = document.getElementById('upload-area');
+  if (uploadArea && fotosInput) {
+    ['dragenter','dragover'].forEach(function(evt){
+      uploadArea.addEventListener(evt, function(e){ e.preventDefault(); e.stopPropagation(); uploadArea.classList.add('drag-over'); });
+    });
+    ['dragleave','drop'].forEach(function(evt){
+      uploadArea.addEventListener(evt, function(e){ e.preventDefault(); e.stopPropagation(); uploadArea.classList.remove('drag-over'); });
+    });
+    uploadArea.addEventListener('drop', function(e){
+      var files = e.dataTransfer.files;
+      if (files.length) {
+        var dt = new DataTransfer();
+        Array.prototype.forEach.call(fotosInput.files, function(f){ dt.items.add(f); });
+        Array.prototype.forEach.call(files, function(f){ if (f.type.startsWith('image/')) dt.items.add(f); });
+        if (dt.files.length > MAX_FOTOS) {
+          alert('Envie no máximo ' + MAX_FOTOS + ' fotos por item.');
+        } else {
+          fotosInput.files = dt.files;
+          renderizarPrevia();
+        }
+      }
+    });
   }
 })();
 </script>
+
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+.upload-area.drag-over { border-color: var(--primary) !important; background: rgba(var(--primary-rgb), 0.08); }
+</style>
 @endsection
